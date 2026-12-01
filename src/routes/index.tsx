@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nightshift — Game Launcher" },
+      { title: "dlab" },
       { name: "description", content: "A clean web game launcher with tab disguises, popup cloaking and a panic key." },
-      { property: "og:title", content: "Nightshift — Game Launcher" },
+      { property: "og:title", content: "dlab" },
       { property: "og:description", content: "A clean web game launcher with tab disguises, popup cloaking and a panic key." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
 const fav = (d: string) => `https://www.google.com/s2/favicons?domain=${d}&sz=64`;
 
 const CLOAKS = [
-  { id: "none", label: "None", title: "Nightshift — Game Launcher", icon: "/favicon.ico" },
+  { id: "none", label: "None", title: "dlab", icon: "/favicon.ico" },
   { id: "classroom", label: "Google Classroom", title: "Home", icon: fav("classroom.google.com") },
   { id: "drive", label: "Google Drive", title: "My Drive - Google Drive", icon: fav("drive.google.com") },
   { id: "docs", label: "Google Docs", title: "Untitled document - Google Docs", icon: fav("docs.google.com") },
@@ -116,7 +116,7 @@ function Index() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="mx-auto max-w-6xl px-6 pt-12 pb-8">
-        <p className="text-xs uppercase tracking-[0.3em] text-primary">Nightshift</p>
+        <p className="text-xs uppercase tracking-[0.3em] text-primary">dlab</p>
         <h1 className="mt-2 font-display text-5xl font-bold">Play quietly.</h1>
         <p className="mt-2 text-muted-foreground">Press <kbd className="kbd">{s.panicKey === " " ? "Space" : s.panicKey}</kbd> anytime to jump to your safe site.</p>
       </header>
