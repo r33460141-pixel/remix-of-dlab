@@ -1,11 +1,11 @@
 {
-  "version": 1,
   "asset_id": "3dd86d80-9fad-43da-884a-e603769b0f2c",
-  "project_id": "4c37aaab-0b7f-4d4d-9e0e-0d878bdf2237",
-  "url": "/__l5e/assets-v1/3dd86d80-9fad-43da-884a-e603769b0f2c/xiri-animated.glb",
-  "r2_key": "a/v1/4c37aaab-0b7f-4d4d-9e0e-0d878bdf2237/3dd86d80-9fad-43da-884a-e603769b0f2c/xiri-animated.glb",
-  "original_filename": "xiri-animated.glb",
-  "size": 18306476,
   "content_type": "model/gltf-binary",
-  "created_at": "2026-12-09T03:49:05Z"
+  "created_at": "2026-12-09T03:49:05Z",
+  "original_filename": "xiri-animated.glb",
+  "project_id": "8798aa70-d205-4ea4-9800-ee2e5f5e783a",
+  "r2_key": "a/v1/8798aa70-d205-4ea4-9800-ee2e5f5e783a/3dd86d80-9fad-43da-884a-e603769b0f2c/xiri-animated.glb",
+  "size": 18306476,
+  "url": "/__l5e/assets-v1/3dd86d80-9fad-43da-884a-e603769b0f2c/xiri-animated.glb",
+  "version": 1
 }

@@ -1,11 +1,11 @@
 {
-  "version": 1,
   "asset_id": "fa40e03f-7da6-4f5d-96b1-25de5915269d",
-  "project_id": "4c37aaab-0b7f-4d4d-9e0e-0d878bdf2237",
-  "url": "/__l5e/assets-v1/fa40e03f-7da6-4f5d-96b1-25de5915269d/player-animated.usdz",
-  "r2_key": "a/v1/4c37aaab-0b7f-4d4d-9e0e-0d878bdf2237/fa40e03f-7da6-4f5d-96b1-25de5915269d/player-animated.usdz",
-  "original_filename": "player-animated.usdz",
-  "size": 7955357,
   "content_type": "application/zip",
-  "created_at": "2026-12-09T03:49:04Z"
+  "created_at": "2026-12-09T03:49:04Z",
+  "original_filename": "player-animated.usdz",
+  "project_id": "8798aa70-d205-4ea4-9800-ee2e5f5e783a",
+  "r2_key": "a/v1/8798aa70-d205-4ea4-9800-ee2e5f5e783a/fa40e03f-7da6-4f5d-96b1-25de5915269d/player-animated.usdz",
+  "size": 7955357,
+  "url": "/__l5e/assets-v1/fa40e03f-7da6-4f5d-96b1-25de5915269d/player-animated.usdz",
+  "version": 1
 }
