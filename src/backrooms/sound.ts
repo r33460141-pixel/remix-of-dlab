@@ -39,7 +39,7 @@ export function audioLevel() {
   const samples = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(samples);
   return { state: context?.state, peak: Math.max(...samples.map(Math.abs)) };
 }
-export function gameSound(kind: "noise" | "scare" | "shot" | "flash" | "spawn" | "break" | "step" | "jump" | "land" | "empty" | "pickup" | "search" | "vent" | "ui") {
+export function gameSound(kind: "noise" | "scare" | "shot" | "spawn" | "break" | "step" | "jump" | "land" | "empty" | "pickup" | "search" | "vent" | "ui") {
   if (typeof document !== "undefined" && document.hidden) return;
   if (kind === "step") { noise(.08, .045); tone(85, .08, .025, 40); }
   if (kind === "jump") noise(.13, .035);
@@ -51,7 +51,6 @@ export function gameSound(kind: "noise" | "scare" | "shot" | "flash" | "spawn" |
   if (kind === "noise") { noise(.45, .08); tone(74, .6, .035, 42); }
   if (kind === "scare") { noise(.7, .22); tone(130, .8, .16, 32, "sawtooth"); }
   if (kind === "shot") { noise(.12, .28); tone(110, .16, .15, 45, "square"); }
-  if (kind === "flash") { noise(.3, .18); tone(1800, .45, .12, 240); }
   if (kind === "spawn") { tone(58, 1.4, .12, 28, "sawtooth"); }
   if (kind === "break") { noise(.35, .16); tone(90, .25, .07, 45, "square"); }
 }

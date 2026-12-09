@@ -1,7 +1,7 @@
 import { rng, SIZE, WALL_H } from "@/game/maze";
 import { Voxels, stepBody, raycast, bodyOverlapsBlock, EYE, type Body } from "@/game/sim";
 import { MAP_TRANSFORM } from "./map-data";
-import { configureUploadedMap, mapPoint, MAP_START, MAP_LADDER, MAP_EXIT, VENT_FLOOR, PARKOUR_BLOCKS } from "./uploaded-map";
+import { configureUploadedMap, MAP_START, MAP_KEY_SPOTS, MAP_LADDER, MAP_EXIT, VENT_FLOOR, PARKOUR_BLOCKS } from "./uploaded-map";
 
 export const LEVEL_IDS = ["0", "1", "2", "3", "4.2", "37", "94", "!"] as const;
 export type LevelId = typeof LEVEL_IDS[number];
@@ -33,10 +33,10 @@ export interface Monster {
   x: number; z: number; yaw: number; active: boolean; state: "wander" | "hunt" | "peek" | "stun"; timer: number; tx: number; tz: number;
   memory: number; victim: string | null; disguise: string | null; passed: string[]; breaking: number; chatAt: number; cycle: number;
 }
-export type Loot = "gun" | "ammo" | "flash";
+export type Loot = "gun" | "ammo";
 export const AMMO_PACK = 10, MAGAZINE_SIZE = 10, RELOAD_SECONDS = 2.4;
 export const DESK_TOP = 1.175;
-export interface Inventory { gun: boolean; ammo: number; loaded: number; reloadLeft: number; flash: number; blocks: number }
+export interface Inventory { gun: boolean; ammo: number; loaded: number; reloadLeft: number; blocks: number }
 export type GameEvent = { type: "spawn" } | { type: "kill"; id: string } | { type: "found"; id: string } | { type: "missed"; id: string } | { type: "chat"; name: string; text: string } | { type: "break" } | { type: "scare" } | { type: "noise" };
 export interface Session {
   index: number; seed: number; elapsed: number; collected: string[]; repaired: boolean; parkour: boolean; climbed: boolean;
@@ -109,26 +109,26 @@ export function createSession(index = 0, seed = 1): Session {
     others: [], kills: [], hide: null,
     lockers: spots([[4, 8], [31, 19], [5, 28], [20, 3], [30, 34]]), desks: spots([[13, 6], [31, 25], [21, 12], [8, 33]]),
     barrels: spots([[3, 3], [34, 8], [20, 18], [3, 24], [26, 27], [16, 35]]), opened: [], blocks: [],
-    inv: { gun: false, ammo: 0, loaded: 0, reloadLeft: 0, flash: 0, blocks: START_BLOCKS }, noises: [], events: [], rand: rng(seed * 31 + index + 7), goal: null,
+    inv: { gun: false, ammo: 0, loaded: 0, reloadLeft: 0, blocks: START_BLOCKS }, noises: [], events: [], rand: rng(seed * 31 + index + 7), goal: null,
     dropTimes: {}, scareAt: 10 + r() * 8 };
   if (index === 0) {
     v.size = MAP_TRANSFORM.size; v.data = new Uint8Array(v.size * v.size * (WALL_H + 2));
     configureUploadedMap(v);
     Object.assign(body, MAP_START); Object.assign(session.me, MAP_START);
-    const keySpots = [mapPoint(-25, 3), mapPoint(-46.5, 2.5), mapPoint(-63, 8)];
+    const keySpots = MAP_KEY_SPOTS;
     session.props = keySpots.map((p, i) => ({ ...p, id: `item-${i}`, kind: "objective", y: i === 1 ? 2.7 : .8 }));
     for (const [x, y, z] of PARKOUR_BLOCKS) v.set(x, y, z, 2);
-    session.props.push(...[mapPoint(-20, 12), mapPoint(-48, 11), mapPoint(-65, 2)].map((p, i) => ({ ...p, id: `rung-${i}`, kind: "rung" as const, y: .6 })),
+    session.props.push(...[{ x: 28, z: 190 }, { x: 48, z: 140 }, { x: 23, z: 100 }].map((p, i) => ({ ...p, id: `rung-${i}`, kind: "rung" as const, y: .6 })),
       { ...MAP_LADDER, id: "ladder", kind: "ladder", y: 0 }, { ...MAP_EXIT, id: "exit", kind: "exit", y: 3.1 });
-    session.lockers = [mapPoint(-23, 13), mapPoint(-48, 1), mapPoint(-65, 12)];
-    session.desks = [mapPoint(-29, 12), mapPoint(-45, 12), mapPoint(-63, 3)];
-    session.barrels = [mapPoint(-10, 4.5), mapPoint(-24, 5), mapPoint(-32, 13), mapPoint(-45, 3), mapPoint(-51, 12), mapPoint(-65, 8)];
-    Object.assign(session.monster, mapPoint(-61, 10));
+    session.lockers = [{ x: 23, z: 170 }, { x: 43, z: 160 }, { x: 33, z: 100 }];
+    session.desks = [{ x: 28, z: 200 }, { x: 48, z: 150 }, { x: 68, z: 100 }];
+    session.barrels = [{ x: 48, z: 225 }, { x: 28, z: 180 }, { x: 58, z: 160 }, { x: 48, z: 130 }, { x: 68, z: 110 }, { x: 23, z: 90 }];
+    Object.assign(session.monster, { x: 28, z: 100 });
   }
   // Every collectible has a physical support; keep the raised parkour key.
   for (const p of session.props) {
     if (p.kind !== "objective" && p.kind !== "rung") continue;
-    if (index === 0 && p.id === "item-1") { p.x = 59.5; p.z = 17.5; p.y = 2.045; continue; }
+    if (index === 0 && p.id === "item-1") { p.x = MAP_KEY_SPOTS[1].x; p.z = MAP_KEY_SPOTS[1].z; p.y = 2.045; continue; }
     if (p.kind === "rung") { p.y = .045; continue; }
     session.desks.push({ x: p.x, z: p.z }); p.y = DESK_TOP + (index === 0 ? .045 : .325);
   }
@@ -142,7 +142,7 @@ export function lightState(seconds: number): "on" | "flicker" | "dark" {
   const c = (seconds - PHASE_SECONDS + 2.5) % 30;
   return c < 2.5 ? "flicker" : c < 5.5 ? "dark" : "on";
 }
-export function barrelLoot(s: Session, i: number): Loot { return (["gun", "ammo", "flash"] as const)[(i + s.seed + s.index) % 3]; }
+export function barrelLoot(s: Session, i: number): Loot { return (["gun", "ammo"] as const)[(i + s.seed + s.index) % 2]; }
 export function objectiveCount(s: Session) { return s.collected.filter((id) => id.startsWith("item-")).length; }
 export function rungCount(s: Session) { return s.collected.filter((id) => id.startsWith("rung-")).length; }
 export function canLeave(s: Session) {
@@ -187,11 +187,10 @@ export function interact(s: Session): string {
     s.dropTimes[id] = s.elapsed;
     return "Barrel opened. Pick up the dropped item";
   }
-  if (p.kind === "gun" || p.kind === "ammo" || p.kind === "flash") {
+  if (p.kind === "gun" || p.kind === "ammo") {
     s.collected.push(p.id);
     if (p.kind === "gun") { s.inv.gun = true; s.inv.ammo += AMMO_PACK; return "Picked up pistol and 10-round pack"; }
-    if (p.kind === "ammo") { s.inv.ammo += AMMO_PACK; return "Picked up 10 rounds"; }
-    s.inv.flash++; return "Picked up flash grenade";
+    s.inv.ammo += AMMO_PACK; return "Picked up 10 rounds";
   }
   if (p.kind === "objective" || p.kind === "rung") {
     if (s.index === 0 && p.id === "item-1" && s.body.y <= 1.7) return "Jump onto the parkour platforms to reach this key";
@@ -237,13 +236,6 @@ export function shoot(s: Session, yaw: number, pitch: number) {
   const flat = Math.hypot(fx, fz) || 1, side = Math.abs(dx * fz - dz * fx) / flat;
   return { fired: true, hit: m.active && along > 0 && along / flat < 24 && side < 0.75 && sees(s.vox, s.body.x, s.body.z, m.x, m.z) };
 }
-export function throwFlash(s: Session, yaw: number) {
-  if (s.dead || s.hide || s.inv.flash <= 0) return null;
-  s.inv.flash--;
-  let x = s.body.x, z = s.body.z; const [fx, , fz] = forward(yaw);
-  for (let t = 0; t < 5; t += 0.25) { if (s.vox.get(Math.floor(x + fx * .25), 1, Math.floor(z + fz * .25))) break; x += fx * .25; z += fz * .25; }
-  return { x, z };
-}
 export function placeBlock(s: Session, yaw: number, pitch: number) {
   if (s.dead || s.hide || s.inv.blocks <= 0) return null;
   const hit = raycast(s.vox, [s.body.x, s.body.y + EYE, s.body.z], forward(yaw, pitch), 4.5), c = hit?.prev;
@@ -266,7 +258,6 @@ export function stunMonster(s: Session, seconds: number) {
   const remaining = m.state === "stun" ? m.timer : 0;
   m.state = "stun"; m.timer = Math.max(remaining, seconds); m.victim = null;
 }
-export function flashAt(s: Session, x: number, z: number) { if (Math.hypot(s.monster.x - x, s.monster.z - z) < 9) stunMonster(s, 6); }
 export function makeNoise(s: Session, x: number, z: number, r: number) { s.noises.push({ x, z, r }); }
 
 function route(v: Voxels, sx: number, sz: number, tx: number, tz: number, through: boolean) {

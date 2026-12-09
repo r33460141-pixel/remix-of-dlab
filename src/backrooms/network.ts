@@ -51,7 +51,6 @@ const chatSchema = z.object({
 const levelSchema = z.object({ index: z.number().int().min(0).max(7), seed: z.number().int().nonnegative() });
 export const actionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stun"), seconds: z.number().min(0).max(10) }),
-  z.object({ kind: z.literal("flash"), x: worldCoordinate, z: worldCoordinate }),
   z.object({ kind: z.literal("block"), key: z.string().regex(/^-?\d+,-?\d+,-?\d+$/).max(30) }),
 ]);
 const effectSchema = z.discriminatedUnion("type", [

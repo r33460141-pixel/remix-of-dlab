@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DESK_SURVIVAL, LURES, PEEK_SECONDS, PHASES, PHASE_SECONDS, START_BLOCKS,
-  addBlock, barrelLoot, canLeave, createSession, flashAt, interact, lightState,
-  phaseAt, shoot, stepSession, stepWorld, throwFlash, type Player,
+  addBlock, barrelLoot, canLeave, createSession, interact, lightState,
+  phaseAt, shoot, stepSession, stepWorld, type Player,
 } from "@/backrooms/rules";
 
 const IDLE = { forward: 0, strafe: 0, yaw: 0, sprint: false, jump: false, crouch: false };
@@ -110,11 +110,12 @@ describe("Backrooms hiding, loot and hunt rules", () => {
     expect(has(s, "chat")).toBe(false);
   });
 
-  it("puts a pistol, extra rounds or a flash grenade in each barrel", () => {
+  it("puts only pistols or reserve rounds in barrels, never flash grenades", () => {
     const s = createSession(0);
-    expect(barrelLoot(s, 2)).toBe("gun");
+    expect(barrelLoot(s, 2)).toBe("ammo");
     expect(barrelLoot(s, 0)).toBe("ammo");
-    expect(barrelLoot(s, 1)).toBe("flash");
+    expect(barrelLoot(s, 1)).toBe("gun");
+    expect(s.props.filter(p => p.id.startsWith("drop-")).every(p => p.kind === "gun" || p.kind === "ammo")).toBe(true);
     expect(s.inv.gun).toBe(false);
     for (const i of [2, 0, 1]) {
       const barrel = s.barrels[i]; s.body.x = barrel.x; s.body.z = barrel.z;
@@ -126,24 +127,18 @@ describe("Backrooms hiding, loot and hunt rules", () => {
       s.body.x = p.x; s.body.z = p.z; interact(s);
       expect(s.collected).toContain(p.id);
     }
-    expect(s.inv).toEqual({ gun: true, ammo: 20, loaded: 0, reloadLeft: 0, flash: 1, blocks: START_BLOCKS });
+    expect(s.inv).toEqual({ gun: true, ammo: 30, loaded: 0, reloadLeft: 0, blocks: START_BLOCKS });
   });
 
-  it("stuns with the pistol and the flash grenade instead of killing", () => {
+  it("the pistol does not kill and cannot fire while hidden", () => {
     const s = createSession(1);
-    s.inv.gun = true; s.inv.loaded = 4; s.inv.flash = 1;
+    s.inv.gun = true; s.inv.loaded = 4;
     s.monster.active = true; s.monster.x = 9; s.monster.z = 4;
     s.body.x = 7; s.body.z = 4; s.body.y = 0;
     expect(shoot(s, -Math.PI / 2, 0)).toEqual({ fired: true, hit: true });
     expect(s.inv.loaded).toBe(3);
     expect(s.monster.active).toBe(true);
     expect(s.kills).toEqual([]);
-    const at = throwFlash(s, -Math.PI / 2);
-    expect(at).not.toBeNull();
-    if (!at) throw new Error("Expected flash position");
-    flashAt(s, at.x, at.z);
-    expect(s.monster.state).toBe("stun");
-    expect(s.monster.timer).toBe(6);
     s.hide = "locker:0";
     expect(shoot(s, -Math.PI / 2, 0)).toEqual({ fired: false, hit: false });
   });

@@ -188,7 +188,7 @@ function Scene({ live, revision, onInteraction, onEnd }: { live: Live; revision:
       glReady.current?.setAttribute("data-death-ready", "1");
     }
     const p = nearby(s), thing = nearThing(s);
-    const text = s.hide?.startsWith("locker") ? "E · Step out of locker" : p ? p.kind === "exit" ? s.index === 0 ? "Vent exit" : "E · Exit" : p.kind === "ladder" ? s.repaired ? "E · Climb ladder" : "E · Repair ladder" : `E · ${p.kind === "rung" ? "Ladder rung" : p.kind === "ammo" ? "10-round pack" : p.kind === "gun" ? "Pistol" : p.kind === "flash" ? "Flash grenade" : level.item}` : thing ? thing.kind === "locker" ? "E · Hide in locker" : s.opened.includes(`barrel-${thing.i}`) ? "Empty loot barrel" : "E · Open loot barrel" : "";
+    const text = s.hide?.startsWith("locker") ? "Q · Step out of locker" : p ? p.kind === "exit" ? s.index === 0 ? "Vent exit" : "Q · Exit" : p.kind === "ladder" ? s.repaired ? "Q · Climb ladder" : "Q · Repair ladder" : `Q · ${p.kind === "rung" ? "Ladder rung" : p.kind === "ammo" ? "10-round pack" : p.kind === "gun" ? "Pistol" : level.item}` : thing ? thing.kind === "locker" ? "Q · Hide in locker" : s.opened.includes(`barrel-${thing.i}`) ? "Empty loot barrel" : "Q · Open loot barrel" : "";
     if (text !== prompt.current) { prompt.current = text; const el = document.getElementById("backrooms-prompt"); if (el) el.textContent = text; }
   });
   const clark = level.entity.startsWith("Captain"), disguised = !s.dead && !!s.monster.disguise && phaseAt(s.elapsed) >= 5;

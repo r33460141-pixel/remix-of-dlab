@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 - Backrooms lives on its own `/backrooms` route; pure campaign rules and AI are separate from Classic's simulation, so Classic remains unchanged.
-- Backrooms uses shared voxel movement; the supplied lobby GLB and extracted collision data share one transform, with an optional collision callback leaving Classic unchanged. Other levels retain batched voxel architecture and semantic materials.
+- Backrooms uses shared voxel movement; the restored lobby GLB and per-face collision data share one transform; floor gaps permit falls instead of creating invisible walls, with an optional collision callback leaving Classic unchanged. Other levels retain batched voxel architecture and semantic materials.
 - Uploaded Backrooms characters use USDLoader, retain one gallery skin, and clone mixers per player; a reversible gait layer augments the supplied clip so walk/run motion follows movement without duplicate characters.
 - Backrooms network coordinate validation derives its upper bound from the supplied map extent so player, monster and thrown-item packets cover the entire playable map.
 - Dev-only `window.__backrooms` exposes `session`, `interact()`, `goToLevel(index)`, and `sim(seconds)`, a clamped `pitch` setter and `audio()` meter; `?level=37` deep-links in development and `[data-scene-ready]` marks the rendered canvas for repeatable checks.
@@ -53,3 +53,5 @@ use the editor.
 - Backrooms SFX use one gesture-unlocked Web Audio bus with a limiter; simulation signals are rendered as effects without music.
 - Backrooms loot props are deterministically created per barrel and revealed by shared opened IDs; analytic drop poses animate locally so no per-frame loot packets are needed.
 - Backrooms ammunition separates reserve packs from the loaded magazine; pure reload rules advance in the simulation and render through supplied animation clips.
+
+- Backrooms item counts and keyboard/slot rules live in inventory.ts; InventoryHud draws a shared 9-slot hotbar and 27-slot drag-swappable backpack so equipped items follow the selected slot.

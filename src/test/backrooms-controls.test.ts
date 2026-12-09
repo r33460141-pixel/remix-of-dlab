@@ -2,9 +2,22 @@ import { describe, expect, it } from "vitest";
 import { isTypingTarget } from "@/backrooms/input";
 import { canLeave, createSession, interact, stepSession } from "@/backrooms/rules";
 import { MAP_EXIT, MAP_LADDER, VENT_FLOOR } from "@/backrooms/uploaded-map";
+import { INVENTORY_KEY, INTERACT_KEY, hotbarIndex, cycleSlot, swapSlots } from "@/backrooms/inventory";
 import { collides } from "@/game/sim";
 
 describe("Backrooms requested controls and escape", () => {
+  it("opens inventory with E and interacts with Q", () => {
+    expect(INVENTORY_KEY).toBe("KeyE");
+    expect(INTERACT_KEY).toBe("KeyQ");
+    expect(hotbarIndex("Digit1")).toBe(0);
+    expect(hotbarIndex("Digit9")).toBe(8);
+    expect(hotbarIndex("KeyE")).toBeNull();
+  });
+  it("cycles nine hotbar slots and swaps equipped items with backpack slots", () => {
+    expect(cycleSlot(8, 1)).toBe(0);
+    expect(cycleSlot(0, -1)).toBe(8);
+    expect(swapSlots(["fists", "gun", null], 1, 2)).toEqual(["fists", null, "gun"]);
+  });
   it("isolates room code and chat typing from game keybinds", () => {
     expect(isTypingTarget(document.createElement("input"))).toBe(true);
     expect(isTypingTarget(document.createElement("textarea"))).toBe(true);
@@ -35,7 +48,7 @@ describe("Backrooms requested controls and escape", () => {
   });
   it("provides a jumpable two-tier parkour route to the raised key", () => {
     const s = createSession();
-    Object.assign(s.body, { x: 61.9, y: 1, z: 17.5, grounded: true });
+    Object.assign(s.body, { x: 61.9, y: 1, z: 120.5, grounded: true });
     const controls = { forward: 1, strafe: 0, yaw: Math.PI / 2, sprint: true, jump: false, crouch: false };
     for (let t = 0; t < 2; t++) stepSession(s, controls, .05);
     controls.jump = true;

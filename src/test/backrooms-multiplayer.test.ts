@@ -3,14 +3,14 @@ import { makeRoomCode, normalizeRoomCode, ROOM_CODE_LENGTH, playerSchema, snapsh
 import { addBlock, applyClaim, applySnapshot, createSession, placeBlock, snapshot, stepWorld, stunMonster } from "@/backrooms/rules";
 
 describe("Backrooms shared rooms", () => {
-  it("synchronizes players, monsters and flash throws across the larger supplied map", () => {
+  it("synchronizes players and monsters across the larger supplied map", () => {
     const s = createSession(0);
-    expect(s.me.x).toBe(146);
+    expect(s.me).toMatchObject({ x: 48, z: 230 });
     expect(playerSchema.safeParse(s.me).success).toBe(true);
     s.monster.x = s.monster.tx = 146;
     expect(snapshotSchema.safeParse(snapshot(s)).success).toBe(true);
-    expect(actionSchema.safeParse({ kind: "flash", x: 146, z: 21.4 }).success).toBe(true);
-    expect(playerSchema.safeParse({ ...s.me, x: 169 }).success).toBe(false);
+    expect(actionSchema.safeParse({ kind: "flash", x: 146, z: 21.4 }).success).toBe(false);
+    expect(playerSchema.safeParse({ ...s.me, x: 253 }).success).toBe(false);
   });
   it("accepts a typed room code in lowercase and strips spaces and punctuation", () => {
     expect(normalizeRoomCode(" ab-34 cd ")).toBe("AB34CD");

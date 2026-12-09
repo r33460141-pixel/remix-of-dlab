@@ -11,10 +11,10 @@ describe("Backrooms physical inventory", () => {
     const raised = s.props.find(p => p.id === "item-1");
     expect(raised?.y).toBe(2.045);
     expect(raised?.x).toBe(59.5);
-    expect(raised?.z).toBe(17.5);
+    expect(raised?.z).toBe(120.5);
   });
   it("drops loot out of opened barrels rather than putting it straight into inventory", () => {
-    const s = createSession(1, 2), barrel = s.barrels[0], drop = s.props.find(p => p.id === "drop-0");
+    const s = createSession(1, 1), barrel = s.barrels[0], drop = s.props.find(p => p.id === "drop-0");
     if (!drop) throw new Error("Missing loot");
     expect(visibleProp(s, drop)).toBe(false);
     s.body.x = barrel.x; s.body.z = barrel.z; interact(s);
@@ -52,7 +52,7 @@ describe("Backrooms physical inventory", () => {
     reload(s); stepReload(s, 3); expect(s.inv.loaded).toBe(10); expect(s.inv.ammo).toBe(9);
   });
   it("shares barrel visibility and collected drops across room snapshots and claims", () => {
-    const host = createSession(1, 2), guest = createSession(1, 2);
+    const host = createSession(1, 1), guest = createSession(1, 1);
     const b = host.barrels[0]; host.body.x = b.x; host.body.z = b.z; interact(host);
     applySnapshot(guest, snapshot(host));
     const p = guest.props.find(p => p.id === "drop-0"); if (!p) throw new Error("Missing loot");

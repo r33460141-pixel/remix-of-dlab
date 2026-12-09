@@ -123,6 +123,12 @@
   --eye-dark: oklch(0.26 0.04 180);
   --eye-light: oklch(0.88 0.06 165);
   --eye-iris: oklch(0.60 0.13 135);
+  --br-inventory: oklch(0.79 0 0);
+  --br-inventory-ink: oklch(0.22 0 0);
+  --br-slot: oklch(0.54 0 0);
+  --br-bevel-light: oklch(0.96 0 0);
+  --br-bevel-dark: oklch(0.25 0 0);
+  --br-hotbar: oklch(0.28 0 0 / .88);
   --radius: 0;
   --background: oklch(0.17 0.01 60);
   --foreground: oklch(0.93 0.02 85);
@@ -191,3 +197,15 @@ canvas { image-rendering: pixelated; }
 .backrooms { font-family: var(--font-backrooms); }
 .backrooms .font-mono { font-family: var(--font-backrooms); letter-spacing: 0; }
 .backrooms .pointer-events-none { text-shadow: 0 1px 3px var(--hud), 0 0 8px var(--hud); }
+
+.br-hotbar { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); width: min(468px, calc(100% - 24px)); padding: 4px; border: 3px solid var(--br-bevel-dark); background: var(--br-hotbar); gap: 3px; }
+.br-slot { position: relative; width: 100%; height: auto; aspect-ratio: 1; min-width: 0; padding: 0; border: 2px solid; border-color: var(--br-bevel-dark) var(--br-bevel-light) var(--br-bevel-light) var(--br-bevel-dark); border-radius: 0; background: var(--br-slot); color: var(--foreground); box-shadow: none; }
+.br-slot:hover { background: var(--stone-light); }
+.br-slot-selected { outline: 3px solid var(--br-bevel-light); outline-offset: 0; z-index: 1; }
+.br-slot .br-item { width: 58%; height: 58%; filter: drop-shadow(2px 2px var(--br-bevel-dark)); stroke-width: 2.5; }
+.br-item-objective { color: var(--br-key); }
+.br-item-blocks, .br-item-rung { color: var(--br-wood); }
+.br-item-ammo { color: var(--br-key); }
+.br-stack { position: absolute; right: 3px; bottom: 0; font-family: var(--font-mono); font-size: 18px; line-height: 1; text-shadow: 2px 2px var(--br-bevel-dark); }
+.br-inventory { background: var(--br-inventory); color: var(--br-inventory-ink); border: 4px solid; border-color: var(--br-bevel-light) var(--br-bevel-dark) var(--br-bevel-dark) var(--br-bevel-light); box-shadow: 0 6px 0 var(--br-bevel-dark); }
+.br-inventory-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; }

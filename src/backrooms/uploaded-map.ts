@@ -1,18 +1,28 @@
-import { MAP_FLOORS, MAP_TRANSFORM, MAP_WALLS } from "./map-data";
+import { MAP_CEILING, MAP_FLOORS, MAP_TRANSFORM, MAP_WALLS } from "./map-data";
 import { PLAYER_H, PLAYER_R, type Voxels } from "@/game/sim";
 
 export const mapPoint = (x: number, z: number) => ({ x: x * MAP_TRANSFORM.scale + MAP_TRANSFORM.position[0], z: z * MAP_TRANSFORM.scale + MAP_TRANSFORM.position[2] });
-export const MAP_START = mapPoint(-3, 4.5);
-export const MAP_LADDER = mapPoint(-67, 13.8);
+export const MAP_START = { x: 48, z: 230 };
+export const MAP_KEY_SPOTS = [{ x: 48, z: 180 }, { x: 59.5, z: 120.5 }, { x: 28, z: 100 }] as const;
+export const MAP_LADDER = { x: 48, z: 80 };
 export const VENT_FLOOR = 3.05;
 export const MAP_EXIT = { x: MAP_LADDER.x, z: MAP_LADDER.z + 8 };
-export const PARKOUR_BLOCKS = [[61, 0, 17], [59, 0, 17], [59, 1, 17]] as const;
+export const PARKOUR_BLOCKS = [[61, 0, 120], [59, 0, 120], [59, 1, 120]] as const;
 export function inVent(x: number, z: number) {
   return Math.abs(x - MAP_LADDER.x) < 1.1 && z >= MAP_LADDER.z && z <= MAP_EXIT.z + 1;
 }
 
+const floorBins = new Map<string, number[][]>();
+for (const triangle of MAP_FLOORS) {
+  const [ax, az, bx, bz, cx, cz] = triangle;
+  for (let x = Math.floor(Math.min(ax, bx, cx) / 4); x <= Math.floor(Math.max(ax, bx, cx) / 4); x++)
+    for (let z = Math.floor(Math.min(az, bz, cz) / 4); z <= Math.floor(Math.max(az, bz, cz) / 4); z++) {
+      const key = `${x},${z}`, list = floorBins.get(key) ?? [];
+      list.push(triangle); floorBins.set(key, list);
+    }
+}
 export function onMapFloor(x: number, z: number) {
-  return MAP_FLOORS.some(([ax, az, bx, bz, cx, cz]) => {
+  return (floorBins.get(`${Math.floor(x / 4)},${Math.floor(z / 4)}`) ?? []).some(([ax, az, bx, bz, cx, cz]) => {
     const a = (bx - ax) * (z - az) - (bz - az) * (x - ax);
     const b = (cx - bx) * (z - bz) - (cz - bz) * (x - bx);
     const c = (ax - cx) * (z - cz) - (az - cz) * (x - cx);
@@ -30,7 +40,8 @@ for (const box of MAP_WALLS) {
     }
 }
 export function mapCollision(x: number, y: number, z: number) {
-  if (!onMapFloor(x, z) || y < -0.0001 || y + PLAYER_H > 5.32) return true;
+  // Missing floor is a pit, not an invisible vertical barrier.
+  if ((onMapFloor(x, z) && y < -0.0001) || y + PLAYER_H > MAP_CEILING) return true;
   for (let bx = Math.floor((x - PLAYER_R) / 4); bx <= Math.floor((x + PLAYER_R) / 4); bx++)
     for (let bz = Math.floor((z - PLAYER_R) / 4); bz <= Math.floor((z + PLAYER_R) / 4); bz++)
       for (const [x0, y0, z0, x1, y1, z1] of bins.get(`${bx},${bz}`) ?? []) {
@@ -45,8 +56,8 @@ export function configureUploadedMap(v: Voxels) {
   else {
   for (let z = 0; z < MAP_TRANSFORM.size; z++) for (let x = 0; x < MAP_TRANSFORM.size; x++) {
     const floor = onMapFloor(x + .5, z + .5), wall = mapCollision(x + .5, 0, z + .5);
-    v.set(x, -1, z, 1); v.set(x, 5, z, 1);
-    if (!floor || wall) for (let y = 0; y < 5; y++) v.set(x, y, z, 1);
+    if (floor) v.set(x, -1, z, 1);
+    if (wall) for (let y = 0; y < 5; y++) v.set(x, y, z, 1);
   }
   cachedData = v.data.slice();
   }
