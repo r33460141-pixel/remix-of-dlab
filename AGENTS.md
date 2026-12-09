@@ -49,9 +49,11 @@ use the editor.
 - Movement integrates the ordinary-block 20 Hz Minecraft-style velocity recurrence fractionally in sim.ts, preserving smooth rendering and testable drag, acceleration, jump impulse and collision; marker speed boosts and no auto-step remain intentional game differences.
 - Backrooms viewmodels use cloned rigs and a depth-cleared layer pass; the corrupt X4 arm skin is replaced with smooth gloves attached to its native hand/finger bones so grip and limb lengths follow the authored animations.
 - Backrooms typing targets suppress all game shortcuts; pointer-lock recovery and fullscreen transitions are coordinated in the game controller to preserve input after screen changes.
-- Campaign escapes advance automatically through the host's level broadcast; the raised vent floor and parkour meshes share exported collision constants so visible paths remain playable.
+- Campaign escapes advance automatically through the host's level broadcast; the raised vent floor shares exported collision constants so visible paths remain playable.
 - Backrooms SFX use one gesture-unlocked Web Audio bus with a limiter; simulation signals are rendered as effects without music.
-- Backrooms loot props are deterministically created per barrel and revealed by shared opened IDs; analytic drop poses animate locally so no per-frame loot packets are needed.
+- Backrooms tabletop loot is deterministic per desk; drawer loot uses shared opened IDs so all room members see the same pickups.
 - Backrooms ammunition separates reserve packs from the loaded magazine; pure reload rules advance in the simulation and render through supplied animation clips.
 
 - Backrooms item counts and keyboard/slot rules live in inventory.ts; InventoryHud draws a shared 9-slot hotbar and 27-slot drag-swappable backpack so equipped items follow the selected slot.
+
+- Furniture meshes and collision use shared parts from furniture.ts; compose the existing map/voxel collision callback so Classic stays unchanged.

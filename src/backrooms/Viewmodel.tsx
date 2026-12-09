@@ -7,19 +7,15 @@ import pistolAsset from "@/assets/models/xiri-animated.glb.asset.json";
 import fistsAsset from "@/assets/models/fists-restored.glb.asset.json";
 import { colorToken } from "./materials";
 import { FIST_WIDTH, GUN_CLIPS, locomotionClip } from "./animation";
-import { addGunHands, isMesh, visibleBounds } from "./viewmodel-rig";
+import { addGunHands, isMesh, visibleBounds, ARM_LENGTH_SCALE, ARM_THICKNESS_SCALE } from "./viewmodel-rig";
 import type { Live } from "./Scene";
 import { RELOAD_SECONDS } from "./rules";
 
 function prepareMesh(o: THREE.Mesh, sleeves: boolean) {
   o.layers.set(1); o.frustumCulled = false;
   const copy = (original: THREE.Material) => {
+    if (sleeves) return new THREE.MeshStandardMaterial({ color: colorToken("suit"), roughness: .85, metalness: 0, depthTest: true, depthWrite: true });
     const material = original.clone(); material.depthTest = true; material.depthWrite = true;
-    if (sleeves && (material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-      const surface = material as THREE.MeshStandardMaterial;
-      surface.map = null; surface.emissiveMap = null;
-      surface.color.copy(colorToken("suit")); surface.metalness = 0; surface.roughness = .85;
-    }
     return material;
   };
   o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material);
@@ -108,7 +104,8 @@ function Fists({ live }: { live: Live }) {
     const box = visibleBounds(clone), center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     const wrapper = new THREE.Group(), offset = new THREE.Group(); wrapper.add(offset); offset.add(clone);
     // Visible meshes alone set the scale, never the hidden skybox or distant rig controls.
-    wrapper.scale.setScalar(FIST_WIDTH / Math.max(size.x, .1)); offset.position.copy(center).negate();
+    const scale = FIST_WIDTH / Math.max(size.x, .1);
+    wrapper.scale.set(scale * ARM_THICKNESS_SCALE, scale * ARM_LENGTH_SCALE, scale * ARM_LENGTH_SCALE); offset.position.copy(center).negate();
     wrapper.position.set(0, -.28, -.52); wrapper.rotation.y = Math.PI;
     return { wrapper, mixer, actions };
   }, [gltf]);

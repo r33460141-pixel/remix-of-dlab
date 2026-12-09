@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { isTypingTarget } from "@/backrooms/input";
+import { isTypingTarget, isChatActivation } from "@/backrooms/input";
 import { canLeave, createSession, interact, stepSession } from "@/backrooms/rules";
 import { MAP_EXIT, MAP_LADDER, VENT_FLOOR } from "@/backrooms/uploaded-map";
 import { INVENTORY_KEY, INTERACT_KEY, hotbarIndex, cycleSlot, swapSlots } from "@/backrooms/inventory";
 import { collides } from "@/game/sim";
 
 describe("Backrooms requested controls and escape", () => {
+  it("opens chat with T once, not on key repeat", () => {
+    expect(isChatActivation("KeyT", false)).toBe(true);
+    expect(isChatActivation("KeyT", true)).toBe(false);
+    expect(isChatActivation("KeyE", false)).toBe(false);
+  });
   it("opens inventory with E and interacts with Q", () => {
     expect(INVENTORY_KEY).toBe("KeyE");
     expect(INTERACT_KEY).toBe("KeyQ");
@@ -26,7 +31,7 @@ describe("Backrooms requested controls and escape", () => {
   it("walks the raised vent to the next-level exit without a manual exit action", () => {
     const s = createSession();
     s.collected = ["item-0", "item-1", "item-2", "rung-0", "rung-1", "rung-2"];
-    s.parkour = true; Object.assign(s.body, MAP_LADDER);
+    Object.assign(s.body, MAP_LADDER);
     interact(s); interact(s);
     expect(s.body.y).toBe(VENT_FLOOR);
     expect(canLeave(s)).toBe(true);
@@ -46,20 +51,11 @@ describe("Backrooms requested controls and escape", () => {
     stepSession(s, { forward: 0, strafe: 0, yaw: 0, sprint: false, jump: false, crouch: false }, .05);
     expect(s.complete).toBe(true);
   });
-  it("provides a jumpable two-tier parkour route to the raised key", () => {
-    const s = createSession();
-    Object.assign(s.body, { x: 61.9, y: 1, z: 120.5, grounded: true });
-    const controls = { forward: 1, strafe: 0, yaw: Math.PI / 2, sprint: true, jump: false, crouch: false };
-    for (let t = 0; t < 2; t++) stepSession(s, controls, .05);
-    controls.jump = true;
-    let highest = 1;
-    for (let t = 0; t < 7; t++) { stepSession(s, controls, .05); highest = Math.max(highest, s.body.y); }
-    expect(highest).toBeGreaterThan(2);
-    expect(s.body.x).toBeLessThan(60.5);
-    controls.forward = 0; controls.jump = false;
-    for (let t = 0; t < 30; t++) stepSession(s, controls, .05);
-    expect(s.body.y).toBeCloseTo(2, 3);
-    interact(s);
-    expect(s.collected).toContain("item-1");
+  it("puts the former parkour key on an ordinary desk, reachable from the floor", () => {
+    const s = createSession(), p = s.props.find(p => p.id === "item-1");
+    if (!p) throw new Error("Missing key");
+    Object.assign(s.body, { x: p.x, z: p.z + 1, y: 0 });
+    interact(s); expect(s.collected).toContain("item-1");
+    expect(s.vox.get(59, 1, 120)).not.toBe(2);
   });
 });

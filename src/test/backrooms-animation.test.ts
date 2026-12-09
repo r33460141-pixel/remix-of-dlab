@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { GUN_CLIPS, locomotionClip, playerAnimation } from "@/backrooms/animation";
-import { boneSegment, visibleBounds } from "@/backrooms/viewmodel-rig";
+import { boneSegment, visibleBounds, ARM_LENGTH_SCALE, ARM_THICKNESS_SCALE } from "@/backrooms/viewmodel-rig";
 
 describe("Backrooms supplied animations", () => {
+  it("shortens sleeves by 20 percent and thickens them by 15 percent", () => {
+    expect(ARM_LENGTH_SCALE).toBe(.8);
+    expect(ARM_THICKNESS_SCALE).toBe(1.15);
+  });
   it("uses walking and running motion for moving players, not stationary players", () => {
     expect(playerAnimation(false, false, false).mode).toBe("idle");
     expect(playerAnimation(true, false, false).mode).toBe("walk");

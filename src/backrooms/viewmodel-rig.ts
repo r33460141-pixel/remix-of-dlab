@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+export const ARM_LENGTH_SCALE = .8, ARM_THICKNESS_SCALE = 1.15;
+
 // Loader objects can cross Three entry points; feature flags work across that boundary.
 export function isMesh(object: THREE.Object3D): object is THREE.Mesh {
   return (object as THREE.Mesh).isMesh === true;
@@ -34,8 +36,14 @@ export function addGunHands(root: THREE.Object3D, sleeve: THREE.Material, glove:
   const find = (prefix: string) => bones.find(b => b.name.startsWith(prefix));
   for (const side of ["l", "r"]) {
     const upper = find(`upperarm_${side}_`), lower = find(`lowerarm_${side}_`), hand = find(`hand_${side}_`);
-    if (upper && lower) boneSegment(upper, lower, .043, sleeve);
-    if (lower && hand) boneSegment(lower, hand, .036, sleeve);
+    if (upper && lower) boneSegment(upper, lower, .043 * ARM_THICKNESS_SCALE, sleeve);
+    if (lower && hand) {
+      const segment = boneSegment(lower, hand, .036 * ARM_THICKNESS_SCALE, sleeve);
+      if (segment) {
+        segment.scale.y = ARM_LENGTH_SCALE;
+        segment.position.multiplyScalar(2 - ARM_LENGTH_SCALE);
+      }
+    }
     if (!hand) continue;
     const middle = find(`middle_01_${side}_`);
     if (middle) {

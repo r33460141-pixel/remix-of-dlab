@@ -1,10 +1,10 @@
 import { useRef } from "react";
-import { Backpack, Box, Crosshair, Hand, KeyRound, Layers, Package, X } from "lucide-react";
+import { Crosshair, Hand, KeyRound, Layers, Package, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { itemCount, itemName, HOTBAR_SIZE, type ItemKind } from "./inventory";
-import { LEVELS, objectiveCount, rungCount, type Session } from "./rules";
+import { type Session } from "./rules";
 
-const ICONS = { fists: Hand, gun: Crosshair, blocks: Box, ammo: Package, objective: KeyRound, rung: Layers };
+const ICONS = { fists: Hand, gun: Crosshair, ammo: Package, objective: KeyRound, rung: Layers };
 interface Props {
   session: Session; slots: (ItemKind | null)[]; selected: number;
   onSelect: (index: number) => void; onSwap: (from: number, to: number) => void;
@@ -24,7 +24,7 @@ export function InventoryHud({ session: s, slots, selected, onSelect, onSwap, on
       onDrop={(e) => { e.preventDefault(); if (dragged.current !== null) onSwap(dragged.current, index); dragged.current = null; }}
       onClick={() => { if (index < HOTBAR_SIZE) onSelect(index); }}>
       {Icon && count > 0 && <Icon className={`br-item br-item-${kind}`} />}
-      {kind && count > 0 && kind !== "fists" && <span className="br-stack">{kind === "gun" ? s.inv.loaded : count}</span>}
+      {!open && kind && count > 0 && kind !== "fists" && <span className="br-stack">{kind === "gun" ? s.inv.loaded : count}</span>}
     </Button>;
   };
   return <>
@@ -32,18 +32,10 @@ export function InventoryHud({ session: s, slots, selected, onSelect, onSwap, on
       {slots.slice(0, HOTBAR_SIZE).map((kind, i) => slot(kind, i))}
     </nav>
     {open && <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-hud/75 p-3">
-      <section role="dialog" aria-modal="true" aria-label="Inventory" className="br-inventory my-auto w-full max-w-lg font-mono">
-        <header className="flex items-center justify-between px-4 py-3">
-          <h2 className="flex items-center gap-2 text-lg"><Backpack size={20} />Inventory</h2>
-          <Button variant="ghost" size="icon" aria-label="Close inventory" onClick={onClose}><X /></Button>
-        </header>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 px-4 pb-4 text-sm">
-          <span>{LEVELS[s.index].item || "Exit"} · {objectiveCount(s)}/{LEVELS[s.index].required}</span>
-          {s.index === 0 && <span>Rungs · {rungCount(s)}/3</span>}
-          {s.inv.gun && <span>Magazine · {s.inv.loaded}/10</span>}
-        </div>
-        <div className="br-inventory-grid mx-3 mb-3">{slots.slice(HOTBAR_SIZE).map((kind, i) => slot(kind, i + HOTBAR_SIZE, true))}</div>
-        <div className="br-inventory-grid mx-3 mb-3">{slots.slice(0, HOTBAR_SIZE).map((kind, i) => slot(kind, i, true))}</div>
+      <section role="dialog" aria-modal="true" aria-label="Inventory" className="br-inventory my-auto w-full max-w-md font-mono">
+        <Button className="br-inventory-close" variant="ghost" size="icon" aria-label="Close inventory" onClick={onClose}><X /></Button>
+        <div className="br-inventory-grid ">{slots.slice(HOTBAR_SIZE).map((kind, i) => slot(kind, i + HOTBAR_SIZE, true))}</div>
+        <div className="br-inventory-grid ">{slots.slice(0, HOTBAR_SIZE).map((kind, i) => slot(kind, i, true))}</div>
       </section>
     </div>}
   </>;

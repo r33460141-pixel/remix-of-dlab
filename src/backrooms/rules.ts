@@ -1,13 +1,14 @@
 import { rng, SIZE, WALL_H } from "@/game/maze";
-import { Voxels, stepBody, raycast, bodyOverlapsBlock, EYE, type Body } from "@/game/sim";
+import { Voxels, stepBody, PLAYER_H, type Body } from "@/game/sim";
+import { DESK_TOP, DRAWER_X, DRAWER_Y, TABLE_PARTS, LOCKER_PARTS, drawerParts, overlapsFurniture, voxelCollision } from "./furniture";
 import { MAP_TRANSFORM } from "./map-data";
-import { configureUploadedMap, MAP_START, MAP_KEY_SPOTS, MAP_LADDER, MAP_EXIT, VENT_FLOOR, PARKOUR_BLOCKS } from "./uploaded-map";
+import { configureUploadedMap, MAP_START, MAP_KEY_SPOTS, MAP_LADDER, MAP_EXIT, VENT_FLOOR } from "./uploaded-map";
 
 export const LEVEL_IDS = ["0", "1", "2", "3", "4.2", "37", "94", "!"] as const;
 export type LevelId = typeof LEVEL_IDS[number];
 export const PHASE_SECONDS = 60;
 export const LEVELS = [
-  { id: "0", name: "The Lobby", task: "Find 3 keys and 3 ladder rungs. Cross the raised parkour, repair the ladder and walk through the vent to Level 1.", item: "Key", required: 3, theme: "office", entity: "Entity 3" },
+  { id: "0", name: "The Lobby", task: "Find 3 keys and 3 ladder rungs. Repair the ladder and walk through the vent to Level 1.", item: "Key", required: 3, theme: "office", entity: "Entity 3" },
   { id: "1", name: "Habitable Zone", task: "Restore power with 3 fuses, then open the service door.", item: "Fuse", required: 3, theme: "garage", entity: "Captain Clark-inspired" },
   { id: "2", name: "Pipe Dreams", task: "Close 3 steam valves, then reach the maintenance door.", item: "Valve", required: 3, theme: "pipes", entity: "Bacteria-inspired" },
   { id: "3", name: "Electrical Station", task: "Reset 4 breakers and find the emergency exit.", item: "Breaker", required: 4, theme: "electrical", entity: "Bacteria-inspired" },
@@ -24,26 +25,26 @@ export const PHASES = [
   { name: "Full pursuit", info: "It hears, smells and sees you." },
   { name: "Mimic", info: "It looks like a player. Trust no one." },
 ] as const;
-export const DESK_SURVIVAL = 0.75, PEEK_SECONDS = 3, START_BLOCKS = 4;
+export const DESK_SURVIVAL = 0.75, PEEK_SECONDS = 3;
 export const LURES = ["where are you?", "I found the exit, come to me", "help, it's right behind me", "wait for me", "over here, it's safe", "don't move, I'm coming to you"];
 export interface Prop { id: string; kind: "objective" | "rung" | "ladder" | "exit" | Loot; x: number; y: number; z: number }
 export interface Spot { x: number; z: number }
 export interface Player { id: string; name: string; x: number; y: number; z: number; yaw: number; alive: boolean; hide: string | null; moving: boolean; sprint: boolean; crouch: boolean }
 export interface Monster {
   x: number; z: number; yaw: number; active: boolean; state: "wander" | "hunt" | "peek" | "stun"; timer: number; tx: number; tz: number;
-  memory: number; victim: string | null; disguise: string | null; passed: string[]; breaking: number; chatAt: number; cycle: number;
+  memory: number; victim: string | null; disguise: string | null; passed: string[]; chatAt: number; cycle: number;
 }
 export type Loot = "gun" | "ammo";
 export const AMMO_PACK = 10, MAGAZINE_SIZE = 10, RELOAD_SECONDS = 2.4;
-export const DESK_TOP = 1.175;
-export interface Inventory { gun: boolean; ammo: number; loaded: number; reloadLeft: number; blocks: number }
-export type GameEvent = { type: "spawn" } | { type: "kill"; id: string } | { type: "found"; id: string } | { type: "missed"; id: string } | { type: "chat"; name: string; text: string } | { type: "break" } | { type: "scare" } | { type: "noise" };
+export { DESK_TOP } from "./furniture";
+export interface Inventory { gun: boolean; ammo: number; loaded: number; reloadLeft: number }
+export type GameEvent = { type: "spawn" } | { type: "kill"; id: string } | { type: "found"; id: string } | { type: "missed"; id: string } | { type: "chat"; name: string; text: string } | { type: "scare" } | { type: "noise" };
 export interface Session {
-  index: number; seed: number; elapsed: number; collected: string[]; repaired: boolean; parkour: boolean; climbed: boolean;
+  index: number; seed: number; elapsed: number; collected: string[]; repaired: boolean; climbed: boolean;
   dead: boolean; complete: boolean; failed: boolean; body: Body; monster: Monster; props: Prop[]; vox: BackroomsVoxels;
   // Shared-world state. The host owns the character, the clock and the dead list.
   host: boolean; me: Player; others: Player[]; kills: string[]; hide: string | null;
-  lockers: Spot[]; desks: Spot[]; barrels: Spot[]; opened: string[]; blocks: string[]; inv: Inventory;
+  lockers: Spot[]; desks: Spot[]; opened: string[]; inv: Inventory;
   noises: { x: number; z: number; r: number }[]; events: GameEvent[]; rand: () => number; goal: { x: number; z: number } | null;
   scareAt: number; dropTimes: Record<string, number>;
 }
@@ -84,12 +85,6 @@ export function createSession(index = 0, seed = 1): Session {
     props.push({ id: `item-${i}`, kind: "objective", x: x + r() * 0.6, y: 0.8, z });
   }
   if (index === 0) {
-    // A real gap with recoverable falls and a sprint-jump platform route.
-    for (let z = 12; z <= 19; z++) for (let x = 5; x <= 13; x++) v.set(x, -1, z, 0);
-    for (const [x, z] of [[6, 12], [8, 14], [10, 16], [12, 18]]) {
-      v.set(x, -1, z, 1); v.set(x, 0, z, 1); v.set(x + 1, -1, z, 1); v.set(x + 1, 0, z, 1);
-    }
-    props[1] = { id: "item-1", kind: "objective", x: 10.5, y: 1.7, z: 16.5 };
     props.push({ id: "rung-0", kind: "rung", x: 8, y: 0.6, z: 7 }, { id: "rung-1", kind: "rung", x: 29, y: 0.6, z: 17 }, { id: "rung-2", kind: "rung", x: 12, y: 0.6, z: 27 });
     props.push({ id: "ladder", kind: "ladder", x: 34.5, y: 0, z: 35.5 });
   }
@@ -102,37 +97,47 @@ export function createSession(index = 0, seed = 1): Session {
   const run = level.theme === "run", spots = (list: number[][]) => run ? [] : list.map(([x, z]) => ({ x, z }));
   const body = { x: index === 7 ? 18 : 7, y: 0, z: index === 7 ? 5 : 4, vy: 0, grounded: true };
   const mx = index === 7 ? 18 : 29, mz = index === 7 ? 1.5 : 28;
-  const session: Session = { index, seed, elapsed: 0, collected: [], repaired: false, parkour: false, climbed: false, dead: false, complete: false, failed: false,
+  const session: Session = { index, seed, elapsed: 0, collected: [], repaired: false, climbed: false, dead: false, complete: false, failed: false,
     body, props, vox: v,
-    monster: { x: mx, z: mz, yaw: 0, active: run, state: run ? "hunt" : "wander", timer: 0, tx: mx, tz: mz, memory: 0, victim: null, disguise: null, passed: [], breaking: 0, chatAt: 0, cycle: -1 },
+    monster: { x: mx, z: mz, yaw: 0, active: run, state: run ? "hunt" : "wander", timer: 0, tx: mx, tz: mz, memory: 0, victim: null, disguise: null, passed: [], chatAt: 0, cycle: -1 },
     host: true, me: { id: "local", name: "You", x: body.x, y: 0, z: body.z, yaw: Math.PI, alive: true, hide: null, moving: false, sprint: false, crouch: false },
     others: [], kills: [], hide: null,
     lockers: spots([[4, 8], [31, 19], [5, 28], [20, 3], [30, 34]]), desks: spots([[13, 6], [31, 25], [21, 12], [8, 33]]),
-    barrels: spots([[3, 3], [34, 8], [20, 18], [3, 24], [26, 27], [16, 35]]), opened: [], blocks: [],
-    inv: { gun: false, ammo: 0, loaded: 0, reloadLeft: 0, blocks: START_BLOCKS }, noises: [], events: [], rand: rng(seed * 31 + index + 7), goal: null,
+    opened: [],
+    inv: { gun: false, ammo: 0, loaded: 0, reloadLeft: 0 }, noises: [], events: [], rand: rng(seed * 31 + index + 7), goal: null,
     dropTimes: {}, scareAt: 10 + r() * 8 };
   if (index === 0) {
     v.size = MAP_TRANSFORM.size; v.data = new Uint8Array(v.size * v.size * (WALL_H + 2));
     configureUploadedMap(v);
     Object.assign(body, MAP_START); Object.assign(session.me, MAP_START);
     const keySpots = MAP_KEY_SPOTS;
-    session.props = keySpots.map((p, i) => ({ ...p, id: `item-${i}`, kind: "objective", y: i === 1 ? 2.7 : .8 }));
-    for (const [x, y, z] of PARKOUR_BLOCKS) v.set(x, y, z, 2);
-    session.props.push(...[{ x: 28, z: 190 }, { x: 48, z: 140 }, { x: 23, z: 100 }].map((p, i) => ({ ...p, id: `rung-${i}`, kind: "rung" as const, y: .6 })),
+    session.props = keySpots.map((p, i) => ({ ...p, id: `item-${i}`, kind: "objective", y: .8 }));
+    session.props.push(...[{ x: 28, z: 190 }, { x: 48, z: 140 }, { x: 28, z: 100 }].map((p, i) => ({ ...p, id: `rung-${i}`, kind: "rung" as const, y: .6 })),
       { ...MAP_LADDER, id: "ladder", kind: "ladder", y: 0 }, { ...MAP_EXIT, id: "exit", kind: "exit", y: 3.1 });
     session.lockers = [{ x: 23, z: 170 }, { x: 43, z: 160 }, { x: 33, z: 100 }];
     session.desks = [{ x: 28, z: 200 }, { x: 48, z: 150 }, { x: 68, z: 100 }];
-    session.barrels = [{ x: 48, z: 225 }, { x: 28, z: 180 }, { x: 58, z: 160 }, { x: 48, z: 130 }, { x: 68, z: 110 }, { x: 23, z: 90 }];
+    session.desks.push(... [{ x: 50.5, z: 225 }, { x: 28, z: 180 }, { x: 58, z: 160 }, { x: 48, z: 130 }, { x: 68, z: 110 }, { x: 28, z: 90 }]);
     Object.assign(session.monster, { x: 28, z: 100 });
   }
-  // Every collectible has a physical support; keep the raised parkour key.
+  // Collectibles rest on table tops; no raised parkour objectives.
   for (const p of session.props) {
     if (p.kind !== "objective" && p.kind !== "rung") continue;
-    if (index === 0 && p.id === "item-1") { p.x = MAP_KEY_SPOTS[1].x; p.z = MAP_KEY_SPOTS[1].z; p.y = 2.045; continue; }
-    if (p.kind === "rung") { p.y = .045; continue; }
-    session.desks.push({ x: p.x, z: p.z }); p.y = DESK_TOP + (index === 0 ? .045 : .325);
+    session.desks.push({ x: p.x, z: p.z }); p.y = DESK_TOP + (p.kind === "rung" || index === 0 ? .045 : .325);
   }
-  session.barrels.forEach((b, i) => session.props.push({ id: `drop-${i}`, kind: barrelLoot(session, i), x: b.x + .85, y: .12, z: b.z }));
+  session.desks = session.desks.filter((d, i, list) => list.findIndex(other => other.x === d.x && other.z === d.z) === i);
+  session.desks.forEach((d, i) => {
+    session.props.push({ id: `loot-${i}`, kind: deskLoot(session, i), x: d.x + .65, y: DESK_TOP + .12, z: d.z });
+    session.props.push({ id: `drawer-loot-${i}`, kind: "ammo", x: d.x + DRAWER_X, y: DRAWER_Y, z: d.z + .65 });
+  });
+  const baseCollision = v.collisionAt;
+  v.collisionAt = (x, y, z) => {
+    if (baseCollision ? baseCollision(x, y, z) : voxelCollision(v, x, y, z)) return true;
+    const height = session.me.crouch ? .95 : PLAYER_H;
+    if (session.lockers.some(d => LOCKER_PARTS.some(part => overlapsFurniture(x, y, z, d.x, d.z, part, height)))) return true;
+    if (session.desks.some((d, i) => [...TABLE_PARTS, ...drawerParts(session.opened.includes(`drawer-${i}`))].some(part => overlapsFurniture(x, y, z, d.x, d.z, part, height)))) return true;
+    if (level.theme === "hills" && [[5, 12], [25, 15], [8, 29]].some(([ox, oz]) => overlapsFurniture(x, y, z, ox, oz, { at: [0, 1.5, 0], size: [4, 3, 4], material: "wood" }, height))) return true;
+    return false;
+  };
   return session;
 }
 export function phaseAt(seconds: number) { return Math.min(5, Math.floor(Math.max(0, seconds) / PHASE_SECONDS)); }
@@ -142,28 +147,28 @@ export function lightState(seconds: number): "on" | "flicker" | "dark" {
   const c = (seconds - PHASE_SECONDS + 2.5) % 30;
   return c < 2.5 ? "flicker" : c < 5.5 ? "dark" : "on";
 }
-export function barrelLoot(s: Session, i: number): Loot { return (["gun", "ammo"] as const)[(i + s.seed + s.index) % 2]; }
+export function deskLoot(s: Session, i: number): Loot { return (["gun", "ammo"] as const)[(i + s.seed + s.index) % 2]; }
 export function objectiveCount(s: Session) { return s.collected.filter((id) => id.startsWith("item-")).length; }
 export function rungCount(s: Session) { return s.collected.filter((id) => id.startsWith("rung-")).length; }
 export function canLeave(s: Session) {
-  return objectiveCount(s) >= LEVELS[s.index].required && (s.index !== 0 || (s.repaired && s.parkour && s.climbed));
+  return objectiveCount(s) >= LEVELS[s.index].required && (s.index !== 0 || (s.repaired && s.climbed));
 }
 export function visibleProp(s: Session, p: Prop) {
-  return !s.collected.includes(p.id) && (!p.id.startsWith("drop-") || s.opened.includes(p.id.replace("drop-", "barrel-")));
+  return !s.collected.includes(p.id) && (!p.id.startsWith("drawer-loot-") || s.opened.includes(p.id.replace("drawer-loot-", "drawer-")));
 }
 export function dropPose(s: Session, p: Prop) {
-  const id = p.id.replace("drop-", "barrel-");
-  if (!(id in s.dropTimes)) s.dropTimes[id] = s.elapsed;
-  const t = Math.min(.65, Math.max(0, s.elapsed - s.dropTimes[id])), b = s.barrels[Number(p.id.slice(5))];
-  return { x: b.x + .85 * t / .65, y: Math.max(p.y, 1.2 + .9 * t - 4.5 * t * t), z: b.z };
+  if (!p.id.startsWith("drawer-loot-")) return { x: p.x, y: p.y, z: p.z };
+  const d = s.desks[Number(p.id.slice(12))];
+  return { x: d.x + DRAWER_X, y: DRAWER_Y, z: d.z + .65 };
 }
 export function nearby(s: Session) {
   return s.props.filter((p) => visibleProp(s, p)).find((p) => Math.hypot(p.x - s.body.x, p.z - s.body.z) < 2 && Math.abs(p.y - s.body.y) < 2);
 }
 const near = (list: Spot[], b: { x: number; z: number }, range: number) => list.findIndex((p) => Math.hypot(p.x - b.x, p.z - b.z) < range);
-export function nearThing(s: Session): { kind: "locker" | "barrel"; i: number } | null {
+export function nearThing(s: Session): { kind: "locker" | "drawer"; i: number } | null {
   const l = near(s.lockers, s.body, 1.6); if (l >= 0) return { kind: "locker", i: l };
-  const b = near(s.barrels, s.body, 1.6); return b >= 0 ? { kind: "barrel", i: b } : null;
+  const b = s.desks.findIndex(d => Math.hypot(d.x + DRAWER_X - s.body.x, d.z + .5 - s.body.z) < 1.6);
+  return b >= 0 ? { kind: "drawer", i: b } : null;
 }
 export function interact(s: Session): string {
   if (s.dead) return "";
@@ -181,11 +186,10 @@ export function interact(s: Session): string {
       s.hide = `locker:${t.i}`; s.body.x = l.x; s.body.z = l.z; s.body.y = 0; s.body.vx = s.body.vz = s.body.vy = 0;
       return "Hidden in the locker. It cannot find you here";
     }
-    const id = `barrel-${t.i}`;
-    if (s.opened.includes(id)) return "This barrel is empty";
+    const id = `drawer-${t.i}`;
+    if (s.opened.includes(id)) return "This drawer is open";
     s.opened.push(id);
-    s.dropTimes[id] = s.elapsed;
-    return "Barrel opened. Pick up the dropped item";
+    return "Drawer opened";
   }
   if (p.kind === "gun" || p.kind === "ammo") {
     s.collected.push(p.id);
@@ -193,14 +197,12 @@ export function interact(s: Session): string {
     s.inv.ammo += AMMO_PACK; return "Picked up 10 rounds";
   }
   if (p.kind === "objective" || p.kind === "rung") {
-    if (s.index === 0 && p.id === "item-1" && s.body.y <= 1.7) return "Jump onto the parkour platforms to reach this key";
     s.collected.push(p.id);
-    if (s.index === 0 && p.id === "item-1" && s.body.y > 0.7) s.parkour = true;
     return p.kind === "rung" ? "Ladder rung found" : `${LEVELS[s.index].item} ${objectiveCount(s)}/${LEVELS[s.index].required}`;
   }
   if (p.kind === "ladder") {
     if (!s.repaired) {
-      if (rungCount(s) < 3 || objectiveCount(s) < 3 || !s.parkour) return "Find all keys and rungs, and cross the parkour first";
+      if (rungCount(s) < 3 || objectiveCount(s) < 3) return "Find all keys and rungs first";
       s.repaired = true; return "Ladder repaired. Use it again to climb";
     }
     s.body.y = VENT_FLOOR; s.body.vy = 0; s.body.vx = s.body.vz = 0; s.body.grounded = true; s.body.x = p.x; s.body.z = p.z + .5; s.climbed = true;
@@ -235,23 +237,6 @@ export function shoot(s: Session, yaw: number, pitch: number) {
   const m = s.monster, [fx, , fz] = forward(yaw, pitch), dx = m.x - s.body.x, dz = m.z - s.body.z, along = dx * fx + dz * fz;
   const flat = Math.hypot(fx, fz) || 1, side = Math.abs(dx * fz - dz * fx) / flat;
   return { fired: true, hit: m.active && along > 0 && along / flat < 24 && side < 0.75 && sees(s.vox, s.body.x, s.body.z, m.x, m.z) };
-}
-export function placeBlock(s: Session, yaw: number, pitch: number) {
-  if (s.dead || s.hide || s.inv.blocks <= 0) return null;
-  const hit = raycast(s.vox, [s.body.x, s.body.y + EYE, s.body.z], forward(yaw, pitch), 4.5), c = hit?.prev;
-  if (!c || c[1] < 0 || c[1] > 2 || !s.vox.empty(...c) || bodyOverlapsBlock(s.body, c)) return null;
-  s.inv.blocks--;
-  return c.join();
-}
-// Host-side effects of what players do.
-export function addBlock(s: Session, key: string) {
-  const [x, y, z] = key.split(",").map(Number);
-  if (s.blocks.includes(key) || ![x, y, z].every(Number.isInteger) || y < 0 || y > 2 || !s.vox.empty(x, y, z)) return;
-  s.vox.set(x, y, z, 2); s.blocks.push(key);
-}
-function removeBlock(s: Session, key: string) {
-  const [x, y, z] = key.split(",").map(Number);
-  s.vox.set(x, y, z, 0); s.blocks = s.blocks.filter((k) => k !== key);
 }
 export function stunMonster(s: Session, seconds: number) {
   const m = s.monster; if (!m.active) return;
@@ -362,18 +347,10 @@ export function stepWorld(s: Session, players: Player[], h: number) {
     if (m.timer <= 0 || Math.hypot(m.tx - m.x, m.tz - m.z) < .6) { const at = spawnPoint(s, [], 0, 99); if (at) { m.tx = at.x; m.tz = at.z; } m.timer = 12; }
   }
   const speed = m.state === "wander" ? 1.5 : run ? 3.3 : phase >= 5 ? 5 : phase >= 3 ? 4.6 : 3.6;
-  const next = route(s.vox, m.x, m.z, m.tx, m.tz, false) ?? route(s.vox, m.x, m.z, m.tx, m.tz, true);
-  let gx = m.tx, gz = m.tz, open = true;
-  if (next) {
-    gx = next.x + .5; gz = next.z + .5;
-    if (s.vox.get(next.x, 0, next.z) === 2) {
-      // A placed block buys time: it has to tear it down first.
-      open = false; m.breaking += h; m.yaw = Math.atan2(gx - m.x, gz - m.z);
-      if (m.breaking >= 2.5) { m.breaking = 0; removeBlock(s, `${next.x},0,${next.z}`); s.events.push({ type: "break" }); }
-    } else m.breaking = 0;
-  }
+  const next = route(s.vox, m.x, m.z, m.tx, m.tz, false);
+  const gx = next ? next.x + .5 : m.tx, gz = next ? next.z + .5 : m.tz;
   const dx = gx - m.x, dz = gz - m.z, length = Math.hypot(dx, dz);
-  if (open && length > .02) {
+  if (length > .02) {
     const nx = m.x + dx / length * Math.min(length, speed * h), nz = m.z + dz / length * Math.min(length, speed * h);
     if (next || !s.vox.get(Math.floor(nx), 0, Math.floor(nz))) { m.x = nx; m.z = nz; }
     m.yaw = Math.atan2(dx, dz);
@@ -396,6 +373,7 @@ export function movement(c: Controls) {
 }
 function stepSelf(s: Session, c: Controls, h: number) {
   const m = s.hide?.startsWith("locker") ? { x: 0, z: 0 } : movement(c);
+  s.me.crouch = c.crouch;
   // The vent shares ordinary movement, with exact raised-floor collision.
   if (s.hide?.startsWith("locker")) { /* standing still inside */ }
   else stepBody(s.vox, s.body, m.x * (c.crouch ? .45 : 1), m.z * (c.crouch ? .45 : 1), c.jump, h, c.sprint);
@@ -422,27 +400,25 @@ export function stepSession(s: Session, c: Controls, dt: number) {
   if (s.kills.includes(s.me.id)) { s.dead = true; s.me.alive = false; s.hide = null; }
 }
 // What the host sends to everyone else, and how the others take it in.
-export interface Snapshot { i: number; sd: number; e: number; m: Monster; c: string[]; o: string[]; r: boolean; pk: boolean; b: string[]; k: string[]; done: boolean; failed: boolean }
+export interface Snapshot { i: number; sd: number; e: number; m: Monster; c: string[]; o: string[]; r: boolean; k: string[]; done: boolean; failed: boolean }
 export function snapshot(s: Session): Snapshot {
-  return { i: s.index, sd: s.seed, e: s.elapsed, m: s.monster, c: s.collected, o: s.opened, r: s.repaired, pk: s.parkour, b: s.blocks, k: s.kills, done: s.complete, failed: s.failed };
+  return { i: s.index, sd: s.seed, e: s.elapsed, m: s.monster, c: s.collected, o: s.opened, r: s.repaired, k: s.kills, done: s.complete, failed: s.failed };
 }
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 export function applySnapshot(s: Session, w: Snapshot) {
   if (w.i !== s.index || w.sd !== s.seed) return false;
   s.elapsed = w.e; s.collected = union(s.collected, w.c); s.opened = union(s.opened, w.o);
-  s.repaired ||= w.r; s.parkour ||= w.pk; s.kills = w.k; s.failed = w.failed; if (w.done) s.complete = true;
-  for (const key of s.blocks) if (!w.b.includes(key)) removeBlock(s, key);
-  for (const key of w.b) addBlock(s, key);
+  s.repaired ||= w.r; s.kills = w.k; s.failed = w.failed; if (w.done) s.complete = true;
   const jump = !s.monster.active || Math.hypot(w.m.x - s.monster.x, w.m.z - s.monster.z) > 6;
   s.goal = { x: w.m.x, z: w.m.z };
   s.monster = { ...w.m, x: jump ? w.m.x : s.monster.x, z: jump ? w.m.z : s.monster.z };
   if (s.kills.includes(s.me.id)) { s.dead = true; s.me.alive = false; s.hide = null; }
   return true;
 }
-export interface Claim { c: string[]; o: string[]; r: boolean; pk: boolean; done: boolean }
-export function claim(s: Session): Claim { return { c: s.collected, o: s.opened, r: s.repaired, pk: s.parkour, done: s.complete }; }
+export interface Claim { c: string[]; o: string[]; r: boolean; done: boolean }
+export function claim(s: Session): Claim { return { c: s.collected, o: s.opened, r: s.repaired, done: s.complete }; }
 export function applyClaim(s: Session, k: Claim) {
-  const known = new Set([...s.props.map((p) => p.id), ...s.barrels.map((_, i) => `barrel-${i}`)]);
+  const known = new Set([...s.props.map((p) => p.id), ...s.desks.map((_, i) => `drawer-${i}`)]);
   s.collected = union(s.collected, k.c.filter((id) => known.has(id))); s.opened = union(s.opened, k.o.filter((id) => known.has(id)));
-  s.repaired ||= !!k.r; s.parkour ||= !!k.pk; if (k.done) s.complete = true;
+  s.repaired ||= !!k.r; if (k.done) s.complete = true;
 }

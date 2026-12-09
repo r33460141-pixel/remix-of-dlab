@@ -7,7 +7,6 @@ export const MAP_KEY_SPOTS = [{ x: 48, z: 180 }, { x: 59.5, z: 120.5 }, { x: 28,
 export const MAP_LADDER = { x: 48, z: 80 };
 export const VENT_FLOOR = 3.05;
 export const MAP_EXIT = { x: MAP_LADDER.x, z: MAP_LADDER.z + 8 };
-export const PARKOUR_BLOCKS = [[61, 0, 120], [59, 0, 120], [59, 1, 120]] as const;
 export function inVent(x: number, z: number) {
   return Math.abs(x - MAP_LADDER.x) < 1.1 && z >= MAP_LADDER.z && z <= MAP_EXIT.z + 1;
 }
@@ -64,11 +63,6 @@ export function configureUploadedMap(v: Voxels) {
   v.collisionAt = (x, y, z) => {
     if (inVent(x, z) && y > 2.5) return Math.abs(x - MAP_LADDER.x) + PLAYER_R > 1.1 || y < VENT_FLOOR - 1e-4 || y + PLAYER_H > 5.32;
     if (mapCollision(x, y, z)) return true;
-    // User-placed blocks and parkour platforms still use the shared block rules.
-    for (let bx = Math.floor(x - PLAYER_R); bx <= Math.floor(x + PLAYER_R - 1e-4); bx++)
-      for (let by = Math.floor(y); by <= Math.floor(y + PLAYER_H - 1e-4); by++)
-        for (let bz = Math.floor(z - PLAYER_R); bz <= Math.floor(z + PLAYER_R - 1e-4); bz++)
-          if (v.get(bx, by, bz) === 2) return true;
     return false;
   };
 }

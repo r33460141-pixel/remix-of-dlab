@@ -26,7 +26,7 @@ describe("supplied Backrooms map", () => {
   });
   it("places every objective and hiding spot on the supplied floor", () => {
     const s = createSession();
-    for (const p of [...s.props.filter((p) => p.kind !== "exit"), ...s.lockers, ...s.desks, ...s.barrels]) {
+    for (const p of [...s.props.filter((p) => p.kind !== "exit"), ...s.lockers, ...s.desks]) {
       expect(onMapFloor(p.x, p.z), JSON.stringify(p)).toBe(true);
       expect(mapCollision(p.x, 0, p.z), JSON.stringify(p)).toBe(false);
     }

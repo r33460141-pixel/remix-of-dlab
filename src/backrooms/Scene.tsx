@@ -4,14 +4,15 @@ import * as THREE from "three";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import { SkeletonUtils } from "three-stdlib";
 import { SIZE, WALL_H } from "@/game/maze";
-import { LEVELS, lightState, phaseAt, stepSession, nearby, nearThing, visibleProp, dropPose, DESK_TOP, type Prop, type Session, type Controls, type Player } from "./rules";
+import { LEVELS, lightState, phaseAt, stepSession, nearby, nearThing, visibleProp, dropPose, type Prop, type Session, type Controls, type Player } from "./rules";
 import { colorToken, makeMaterials, type Materials } from "./materials";
 import entityModel from "@/assets/models/entity-3.glb.asset.json";
 import restoredCharacter from "@/assets/models/clark-restored.usdz.asset.json";
 import { AnimatedCharacter } from "./AnimatedCharacter";
 import { HazmatAvatar, ImportedMap } from "./UploadedModels";
 import { Viewmodel, DroppedPistol } from "./Viewmodel";
-import { MAP_LADDER, MAP_EXIT, VENT_FLOOR, PARKOUR_BLOCKS } from "./uploaded-map";
+import { MAP_LADDER, MAP_EXIT, VENT_FLOOR } from "./uploaded-map";
+import { TABLE_PARTS, LOCKER_PARTS, drawerParts, DRAWER_X, DRAWER_Y } from "./furniture";
 import { gameSound } from "./sound";
 
 class ModelBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -96,16 +97,14 @@ function Props({ s, mats, revision }: { s: Session; mats: Materials; revision: n
   const level = LEVELS[s.index];
   return <group key={revision}>
     {s.index === 0 && <>
-      {PARKOUR_BLOCKS.map(([x, y, z]) => <Box key={`${x},${y},${z}`} at={[x + .5, y + .5, z + .5]} size={[1, 1, 1]} material={mats.wood} />)}
       <group position={[MAP_LADDER.x, VENT_FLOOR, (MAP_LADDER.z + MAP_EXIT.z) / 2]}>
         <Box at={[0, -.1, 0]} size={[2.2, .2, 10]} material={mats.metal} />
         {[-1, 1].map((side) => <Box key={side} at={[side * 1.2, 1.1, 0]} size={[.2, 2.2, 10]} material={mats.metal} />)}
         <Box at={[0, 2.28, 0]} size={[2.6, .15, 10]} material={mats.metal} />
         {[0, 2, 4, 6].map((z) => <Box key={z} at={[0, 2.16, z - 3]} size={[2, .03, .15]} material={mats.light} />)}
       </group>
-      {s.blocks.map((key) => { const [x, y, z] = key.split(",").map(Number); return <Box key={key} at={[x + .5, y + .5, z + .5]} size={[1, 1, 1]} material={mats.wood} />; })}
     </>}
-    {s.props.filter((p) => visibleProp(s, p)).map((p) => p.id.startsWith("drop-") ? <DroppedItem key={p.id} s={s} p={p} mats={mats} /> : <group key={p.id} position={[p.x, p.y, p.z]}>
+    {s.props.filter((p) => visibleProp(s, p)).map((p) => p.kind === "gun" || p.kind === "ammo" ? <DroppedItem key={p.id} s={s} p={p} mats={mats} /> : <group key={p.id} position={[p.x, p.y, p.z]}>
       {p.kind === "objective" && (s.index === 0 ? <>
         <mesh material={mats.key} rotation-x={Math.PI / 2}><torusGeometry args={[.16, .045, 8, 16]} /></mesh>
         <Box at={[.25, 0, 0]} size={[.4, .08, .08]} material={mats.key} /><Box at={[.38, 0, .08]} size={[.07, .08, .15]} material={mats.key} />
@@ -121,22 +120,14 @@ function Props({ s, mats, revision }: { s: Session; mats: Materials; revision: n
       </>}
     </group>)}
     {s.lockers.map(({ x, z }, i) => <group key={`locker-${i}`} position={[x, 0, z]}>
-      <Box at={[0, 1.25, 0]} size={[.9, 2.5, .65]} material={mats.metal} />
-      <Box at={[0, 1.25, .34]} size={[.78, 2.35, .03]} material={mats.wall} />
+      {LOCKER_PARTS.map((part, j) => <Box key={j} at={part.at} size={part.size} material={part.material === "wood" ? mats.wall : mats.metal} />)}
       {[0, 1, 2].map((j) => <Box key={j} at={[0, 1.95 - j * .1, .36]} size={[.5, .035, .025]} material={mats.entity} />)}
     </group>)}
     {s.desks.map(({ x, z }, i) => <group key={`desk-${i}`} position={[x, 0, z]}>
-      <Box at={[0, DESK_TOP - .075, 0]} size={[2.4, .15, 1.3]} material={mats.wood} />
-      {[-1, 1].flatMap((dx) => [-.5, .5].map((dz) => <Box key={`${dx},${dz}`} at={[dx, .5, dz]} size={[.12, 1, .12]} material={mats.metal} />))}
+      {TABLE_PARTS.map((part, j) => <Box key={j} at={part.at} size={part.size} material={mats[part.material]} />)}
+      {drawerParts(s.opened.includes(`drawer-${i}`)).map((part, j) => <Box key={`drawer-${j}`} at={part.at} size={part.size} material={mats[part.material]} />)}
+      <Box at={[DRAWER_X, DRAWER_Y, s.opened.includes(`drawer-${i}`) ? 1.04 : .49]} size={[.22, .045, .035]} material={mats.metal} />
     </group>)}
-    {s.barrels.map(({ x, z }, i) => {
-      const opened = s.opened.includes(`barrel-${i}`);
-      return <group key={`barrel-${i}`} position={[x, 0, z]} rotation-z={opened ? .12 : 0}>
-        <mesh position={[0, .55, 0]} material={opened ? mats.metal : mats.wood}><cylinderGeometry args={[.45, .5, 1.1, 12]} /></mesh>
-        {[.15, .85].map((y) => <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2} material={mats.metal}><torusGeometry args={[.47, .035, 6, 16]} /></mesh>)}
-        <mesh position={[opened ? -.6 : 0, opened ? .2 : 1.11, 0]} rotation-x={opened ? -.4 : -Math.PI / 2} material={mats.metal}><circleGeometry args={[.43, 12]} /></mesh>
-      </group>;
-    })}
     {level.theme === "pools" && [[12, 6], [20, 16], [13, 26]].map(([x, z], i) => <Box key={i} at={[x, .015, z]} size={[7, .025, 5]} material={mats.water} />)}
     {["pipes", "electrical"].includes(level.theme) && [5, 15, 26].map((z) => <group key={z} position={[0, 0, z]}>
       <mesh position={[19, 3.7, 0]} rotation-z={Math.PI / 2} material={mats.metal}><cylinderGeometry args={[.22, .22, 34, 10]} /></mesh>
@@ -171,7 +162,7 @@ function Scene({ live, revision, onInteraction, onEnd }: { live: Live; revision:
       if ((s.dead || s.complete) && !ended.current) { ended.current = true; onEnd(); }
     }
     const bob = live.controls.forward || live.controls.strafe ? Math.sin(s.elapsed * (live.controls.sprint ? 14 : 9)) * .04 : 0;
-    camera.rotation.order = "YXZ"; camera.position.set(s.body.x, s.body.y + (live.controls.crouch ? 1.12 : 1.55) + bob, s.body.z);
+    camera.rotation.order = "YXZ"; camera.position.set(s.body.x, s.body.y + (live.controls.crouch ? .85 : 1.55) + bob, s.body.z);
     camera.rotation.set(live.pitch, live.controls.yaw, 0, "YXZ");
     if (hand.current) { hand.current.position.copy(camera.position); hand.current.quaternion.copy(camera.quaternion); hand.current.rotateZ(bob * .6); }
     const phase = phaseAt(s.elapsed), light = lightState(s.elapsed), lit = light === "on" || (light === "flicker" && Math.floor(s.elapsed * 14) % 2 === 0);
@@ -188,7 +179,7 @@ function Scene({ live, revision, onInteraction, onEnd }: { live: Live; revision:
       glReady.current?.setAttribute("data-death-ready", "1");
     }
     const p = nearby(s), thing = nearThing(s);
-    const text = s.hide?.startsWith("locker") ? "Q · Step out of locker" : p ? p.kind === "exit" ? s.index === 0 ? "Vent exit" : "Q · Exit" : p.kind === "ladder" ? s.repaired ? "Q · Climb ladder" : "Q · Repair ladder" : `Q · ${p.kind === "rung" ? "Ladder rung" : p.kind === "ammo" ? "10-round pack" : p.kind === "gun" ? "Pistol" : level.item}` : thing ? thing.kind === "locker" ? "Q · Hide in locker" : s.opened.includes(`barrel-${thing.i}`) ? "Empty loot barrel" : "Q · Open loot barrel" : "";
+    const text = s.hide?.startsWith("locker") ? "Q · Step out of locker" : p ? p.kind === "exit" ? s.index === 0 ? "Vent exit" : "Q · Exit" : p.kind === "ladder" ? s.repaired ? "Q · Climb ladder" : "Q · Repair ladder" : `Q · ${p.kind === "rung" ? "Ladder rung" : p.kind === "ammo" ? "10-round pack" : p.kind === "gun" ? "Pistol" : level.item}` : thing ? thing.kind === "locker" ? "Q · Hide in locker" : s.opened.includes(`drawer-${thing.i}`) ? "Open drawer" : "Q · Open drawer" : "";
     if (text !== prompt.current) { prompt.current = text; const el = document.getElementById("backrooms-prompt"); if (el) el.textContent = text; }
   });
   const clark = level.entity.startsWith("Captain"), disguised = !s.dead && !!s.monster.disguise && phaseAt(s.elapsed) >= 5;

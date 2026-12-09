@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Expand, Play, RotateCcw, Copy, Check, MessageSquare, LogOut, Backpack } from "lucide-react";
 import { BackroomsCanvas, type Live } from "./Scene";
 import {
-  addBlock, applyClaim, applySnapshot, claim, createSession, interact, LEVELS, LEVEL_IDS,
-  makeNoise, reload, objectiveCount, phaseAt, placeBlock, rungCount, shoot, snapshot, stepSession,
+  applyClaim, applySnapshot, claim, createSession, interact, LEVELS, LEVEL_IDS,
+  makeNoise, reload, objectiveCount, phaseAt, rungCount, shoot, snapshot, stepSession,
   stunMonster, type GameEvent,
 } from "./rules";
 import {
@@ -13,13 +13,13 @@ import {
   type ChatMessage, type NetworkView,
 } from "./network";
 import { audioLevel, gameSound, unlockAudio } from "./sound";
-import { isTypingTarget } from "./input";
+import { isTypingTarget, isChatActivation } from "./input";
 import { InventoryHud } from "./Inventory";
 import { INITIAL_HOTBAR, INVENTORY_KEY, INTERACT_KEY, cycleSlot, hotbarIndex, swapSlots } from "./inventory";
 
 const PHASE_NAMES = ["Quiet minute", "Sound tracking", "Scent tracking", "Heightened aggression", "Full pursuit", "Mimic threat"];
 const inputClass = "min-w-0 border border-panel-edge bg-hud px-3 py-2 font-mono text-xl text-foreground outline-none placeholder:text-muted-foreground focus:border-primary";
-const worldSignature = (s: ReturnType<typeof createSession>) => JSON.stringify([s.collected, s.opened, s.blocks, s.repaired, s.parkour, s.kills, s.complete, s.failed]);
+const worldSignature = (s: ReturnType<typeof createSession>) => JSON.stringify([s.collected, s.opened, s.repaired, s.kills, s.complete, s.failed]);
 
 export function BackroomsGame() {
   const seed = useRef(Math.floor(Math.random() * 1000000));
@@ -35,6 +35,7 @@ export function BackroomsGame() {
   const [playerName, setPlayerName] = useState("Explorer"), [joinCode, setJoinCode] = useState("");
   playerNameRef.current = playerName;
   const [chatOpen, setChatOpen] = useState(false), [chatInput, setChatInput] = useState(""), [chat, setChat] = useState<ChatMessage[]>([]);
+  const chatActivation = useRef<string | null>(null);
   chatOpenRef.current = chatOpen;
   const [scare, setScare] = useState(false), [copied, setCopied] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -147,7 +148,6 @@ export function BackroomsGame() {
       scareTimer.current = setTimeout(() => setScare(false), 420);
     }
     if (event.type === "spawn") { gameSound("spawn"); setMessage("The lights have let something in"); }
-    if (event.type === "break") { gameSound("break"); setMessage("The character tore through a block"); }
     if (event.type === "found" && event.id === current.me.id) setMessage("It found you. Watch it look down…");
     if (event.type === "missed" && event.id === current.me.id) setMessage("It passed your desk. Stay crouched");
     if (event.type === "kill") {
@@ -160,11 +160,10 @@ export function BackroomsGame() {
     const current = live.current.session;
     if (live.current.paused || inventoryRef.current || screenRef.current !== "playing") return;
     const held = slotsRef.current[selectedRef.current];
-    if (held === "blocks") { block(); return; }
     if (held && held !== "gun" && held !== "fists") return;
     if (!current.inv.gun || live.current.unarmed) { live.current.punch = (live.current.punch ?? 0) + 1; gameSound("search"); return; }
     const result = shoot(current, live.current.controls.yaw, live.current.pitch);
-    if (!result.fired) { gameSound("empty"); setMessage(current.hide ? "You cannot fire while hidden" : current.inv.gun ? current.inv.ammo ? "Reload your pistol" : "No rounds left" : "Find a pistol in a loot barrel"); return; }
+    if (!result.fired) { gameSound("empty"); setMessage(current.hide ? "You cannot fire while hidden" : current.inv.gun ? current.inv.ammo ? "Reload your pistol" : "No rounds left" : "Find a pistol on a desk"); return; }
     live.current.shot = (live.current.shot ?? 0) + 1;
     gameSound("shot"); makeNoise(current, current.body.x, current.body.z, 24);
     if (result.hit) {
@@ -184,13 +183,6 @@ export function BackroomsGame() {
     keys.current.clear(); live.current.controls.forward = live.current.controls.strafe = 0;
     if (next) { if (document.pointerLockElement) document.exitPointerLock(); } else requestLock();
   };
-  const block = () => {
-    const current = live.current.session; if (live.current.paused || screenRef.current !== "playing") return;
-    const key = placeBlock(current, live.current.controls.yaw, live.current.pitch);
-    if (!key) { setMessage(current.inv.blocks ? "Aim at a nearby empty block space" : "No blocks left"); return; }
-    if (current.host) addBlock(current, key); else roomRef.current?.sendAction({ kind: "block", key });
-    setMessage(`Block placed · ${current.inv.blocks} left`); bump((n) => n + 1);
-  };
   const syncControls = () => {
     const c = live.current.controls, k = keys.current, typing = inventoryRef.current || chatOpenRef.current || isTypingTarget(document.activeElement) || screenRef.current !== "playing";
     c.forward = typing ? 0 : Number(k.has("KeyW") || k.has("ArrowUp")) - Number(k.has("KeyS") || k.has("ArrowDown")) + live.current.touchY;
@@ -198,14 +190,14 @@ export function BackroomsGame() {
     c.sprint = !typing && (k.has("ShiftLeft") || k.has("ShiftRight")); c.jump = !typing && k.has("Space"); c.crouch = !typing && k.has("KeyC");
   };
   const openChat = () => {
-    if (!isNetworked() || screenRef.current !== "playing") return;
+    if (screenRef.current !== "playing") return;
     keys.current.clear(); live.current.controls.forward = live.current.controls.strafe = 0;
-    setChatOpen(true); chatOpenRef.current = true;
+    setChatInput(""); setChatOpen(true); chatOpenRef.current = true;
     if (document.pointerLockElement) document.exitPointerLock();
   };
   const sendChat = () => {
-    const room = roomRef.current, text = chatInput.trim(); if (!room || !text) return;
-    addChat(room.sendChat(text)); setChatInput(""); setChatOpen(false); chatOpenRef.current = false; start();
+    const room = roomRef.current, text = chatInput.trim(); if (!text) return;
+    addChat(isNetworked() && room ? room.sendChat(text) : { id: crypto.randomUUID(), playerId: "local", name: playerNameRef.current, text, at: Date.now(), mimic: false }); setChatInput(""); setChatOpen(false); chatOpenRef.current = false; start();
   };
   const hostRoom = async () => {
     const room = roomRef.current; if (!room) return;
@@ -248,7 +240,6 @@ export function BackroomsGame() {
       onAction: (action) => {
         const current = live.current.session; if (!current.host) return;
         if (action.kind === "stun") stunMonster(current, action.seconds);
-        if (action.kind === "block") addBlock(current, action.key);
         bump((n) => n + 1);
       },
       onEffect: (event) => handleEvent(event, false),
@@ -263,6 +254,8 @@ export function BackroomsGame() {
   useEffect(() => {
     const full = () => { void toggleFullscreen(); };
     const kd = (event: KeyboardEvent) => {
+      if (chatOpenRef.current && chatActivation.current === event.code) { event.preventDefault(); return; }
+      if (chatOpenRef.current && event.code === "Escape") { event.preventDefault(); setChatOpen(false); chatOpenRef.current = false; start(); return; }
       if (isTypingTarget(event.target)) { keys.current.clear(); syncControls(); return; }
       if (chatOpenRef.current) { if (event.code === "Escape") { setChatOpen(false); chatOpenRef.current = false; start(); } return; }
       if (screenRef.current !== "playing") return;
@@ -274,13 +267,12 @@ export function BackroomsGame() {
       if (index !== null) { selectSlot(index); return; }
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyC"].includes(event.code)) event.preventDefault();
       if (event.code === "KeyF" && !event.repeat) { full(); return; }
-      if ((event.code === "KeyT" || event.code === "Enter") && !event.repeat) { openChat(); return; }
+      if (isChatActivation(event.code, event.repeat)) { event.preventDefault(); chatActivation.current = event.code; openChat(); return; }
       if (event.code === "Escape" && screenRef.current === "playing") { release(); setScreen("paused"); return; }
       if (event.code === INTERACT_KEY && !event.repeat && !live.current.paused) { live.current.use = true; return; }
-      if (event.code === "KeyB" && !event.repeat) { block(); return; }
       keys.current.add(event.code); syncControls();
     };
-    const ku = (event: KeyboardEvent) => { keys.current.delete(event.code); if (isTypingTarget(event.target)) keys.current.clear(); syncControls(); };
+    const ku = (event: KeyboardEvent) => { if (chatActivation.current === event.code) chatActivation.current = null; keys.current.delete(event.code); if (isTypingTarget(event.target)) keys.current.clear(); syncControls(); };
     const mm = (event: MouseEvent) => {
       if (document.pointerLockElement && !live.current.paused) {
         live.current.controls.yaw -= event.movementX * .002;
@@ -379,17 +371,17 @@ export function BackroomsGame() {
           <Button aria-label="Move left" variant="secondary" onPointerDown={() => live.current.touchX = -1} onPointerUp={() => live.current.touchX = 0} onPointerCancel={() => live.current.touchX = 0}>←</Button>
           <Button aria-label="Move forward" variant="secondary" onPointerDown={() => live.current.touchY = 1} onPointerUp={() => live.current.touchY = 0} onPointerCancel={() => live.current.touchY = 0}>↑</Button>
           <Button aria-label="Move right" variant="secondary" onPointerDown={() => live.current.touchX = 1} onPointerUp={() => live.current.touchX = 0} onPointerCancel={() => live.current.touchX = 0}>→</Button>
-          <Button variant="secondary" onClick={use}>Use</Button><Button variant="secondary" onClick={fire}>Fire</Button><Button variant="secondary" onClick={reloadGun}>Reload</Button><Button variant="secondary" onClick={inspectHands}>Inspect</Button><Button variant="secondary" onClick={block}>Block</Button>
+          <Button variant="secondary" onClick={use}>Use</Button><Button variant="secondary" onClick={fire}>Fire</Button><Button variant="secondary" onClick={reloadGun}>Reload</Button><Button variant="secondary" onClick={inspectHands}>Inspect</Button>
         </div>
       </>}
     </div>
 
     {networked && <Button variant="ghost" size="sm" title="Copy room code" aria-label="Copy room code" onClick={() => void copyCode()} className="absolute bottom-20 right-3 z-30 font-mono">{copied ? <Check /> : <Copy />}{copied ? "Copied" : netView.code}</Button>}
-    {networked && screen === "playing" && <div className="absolute bottom-24 left-3 z-30 w-80 max-w-[calc(100%-1.5rem)] font-mono">
+    {screen === "playing" && !inventoryOpen && <div className="absolute bottom-24 left-3 z-30 w-80 max-w-[calc(100%-1.5rem)] font-mono">
       {!chatOpen && <div className="pointer-events-none mb-2 space-y-1 text-lg" aria-live="polite">{chat.slice(-4).map((item) => <p key={item.id} className="px-2 py-1"><span className="text-primary">{item.name}:</span> {item.text}</p>)}</div>}
       {chatOpen ? <form onSubmit={(event) => { event.preventDefault(); sendChat(); }} className="pointer-events-auto bg-panel p-2">
         <div className="mb-2 max-h-36 space-y-1 overflow-y-auto text-lg">{chat.slice(-8).map((item) => <p key={item.id}><span className="text-primary">{item.name}:</span> {item.text}</p>)}</div>
-        <div className="flex gap-2"><input autoFocus aria-label="Chat message" className={`${inputClass} flex-1`} value={chatInput} maxLength={160} onChange={(event) => setChatInput(event.target.value)} placeholder="Message the room…" /><Button type="submit">Send</Button></div>
+        <div className="flex gap-2"><input autoFocus aria-label="Chat message" className={`${inputClass} flex-1`} value={chatInput} maxLength={160} onChange={(event) => setChatInput(event.target.value)} placeholder={networked ? "Message the room…" : "Message…"} /><Button type="submit">Send</Button></div>
       </form> : <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={openChat}><MessageSquare /> Chat <span className="text-muted-foreground">T</span></Button>}
     </div>}
 
@@ -402,7 +394,7 @@ export function BackroomsGame() {
         <h2 className="mt-1 font-mono text-2xl text-primary">{level.name}</h2>
         {screen === "brief" && <>
           <p className="mt-3 font-mono text-xl">{level.task}</p>
-          <p className="mt-3 font-mono text-lg text-muted-foreground">WASD / arrows · Mouse look · Shift sprint · Space jump · Q use · E inventory · C crouch · Click fire · B block · T chat</p>
+          <p className="mt-3 font-mono text-lg text-muted-foreground">WASD / arrows · Mouse look · Shift sprint · Space jump · Q use · E inventory · C crouch · Click fire · T chat</p>
           <p className="mt-2 font-mono text-lg text-muted-foreground">{s.index === 7 ? "The chase starts immediately." : "One quiet minute. Then the hunt begins."}{networked ? " Shared games never pause." : ""}</p>
         </>}
         {screen === "dead" && <p className="mt-3 font-mono text-xl">{networked && !isHost ? "The host can restart the level. Watch the room or leave while you wait." : "Keep moving when the lights fail. Sprint between corridors and plan your escape route."}</p>}

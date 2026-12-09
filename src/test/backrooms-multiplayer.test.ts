@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRoomCode, normalizeRoomCode, ROOM_CODE_LENGTH, playerSchema, snapshotSchema, actionSchema } from "@/backrooms/network";
-import { addBlock, applyClaim, applySnapshot, createSession, placeBlock, snapshot, stepWorld, stunMonster } from "@/backrooms/rules";
+import { applyClaim, applySnapshot, createSession, snapshot, stepWorld, stunMonster } from "@/backrooms/rules";
 
 describe("Backrooms shared rooms", () => {
   it("synchronizes players and monsters across the larger supplied map", () => {
@@ -26,12 +26,11 @@ describe("Backrooms shared rooms", () => {
   it("applies the host's world snapshot to a guest on the same level and seed", () => {
     const host = createSession(2, 123), guest = createSession(2, 123);
     guest.host = false;
-    host.collected.push("item-0"); host.opened.push("barrel-2"); host.repaired = true;
-    addBlock(host, "5,0,5"); host.monster.active = true; host.monster.x = 12; host.monster.z = 14;
+    host.collected.push("item-0"); host.opened.push("drawer-2"); host.repaired = true;
+    host.monster.active = true; host.monster.x = 12; host.monster.z = 14;
     expect(applySnapshot(guest, snapshot(host))).toBe(true);
     expect(guest.collected).toContain("item-0");
-    expect(guest.opened).toContain("barrel-2");
-    expect(guest.blocks).toEqual(["5,0,5"]);
+    expect(guest.opened).toContain("drawer-2");
     expect(guest.goal).toEqual({ x: 12, z: 14 });
     expect(guest.monster.active).toBe(true);
     expect(applySnapshot(guest, { ...snapshot(host), sd: 999 })).toBe(false);
@@ -39,11 +38,10 @@ describe("Backrooms shared rooms", () => {
 
   it("merges known guest claims without accepting invented objects", () => {
     const host = createSession(0, 5);
-    applyClaim(host, { c: ["item-0", "not-a-real-object"], o: ["barrel-1", "barrel-999"], r: true, pk: true, done: false });
+    applyClaim(host, { c: ["item-0", "not-a-real-object"], o: ["drawer-1", "drawer-999"], r: true, done: false });
     expect(host.collected).toEqual(["item-0"]);
-    expect(host.opened).toEqual(["barrel-1"]);
+    expect(host.opened).toEqual(["drawer-1"]);
     expect(host.repaired).toBe(true);
-    expect(host.parkour).toBe(true);
   });
 
   it("allows quiet-minute scares without spawning the character", () => {
@@ -55,14 +53,8 @@ describe("Backrooms shared rooms", () => {
     expect(s.kills).toEqual([]);
   });
 
-  it("places a real aimed block and spends one from the player's inventory", () => {
-    const s = createSession(0, 2);
-    const key = placeBlock(s, 0, -0.7);
-    expect(key).not.toBeNull();
-    expect(s.inv.blocks).toBe(3);
-    if (!key) throw new Error("Expected block position");
-    addBlock(s, key);
-    expect(s.blocks).toContain(key);
+  it("rejects removed block placement packets", () => {
+    expect(actionSchema.safeParse({ kind: "block", key: "5,0,5" }).success).toBe(false);
   });
 
   it("replaces an old wander timer with the intended stun duration", () => {

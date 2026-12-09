@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DESK_SURVIVAL, LURES, PEEK_SECONDS, PHASES, PHASE_SECONDS, START_BLOCKS,
-  addBlock, barrelLoot, canLeave, createSession, interact, lightState,
+  DESK_SURVIVAL, LURES, PEEK_SECONDS, PHASES, PHASE_SECONDS,
+  deskLoot, canLeave, createSession, interact, lightState,
   phaseAt, shoot, stepSession, stepWorld, type Player,
 } from "@/backrooms/rules";
 
@@ -110,24 +110,15 @@ describe("Backrooms hiding, loot and hunt rules", () => {
     expect(has(s, "chat")).toBe(false);
   });
 
-  it("puts only pistols or reserve rounds in barrels, never flash grenades", () => {
-    const s = createSession(0);
-    expect(barrelLoot(s, 2)).toBe("ammo");
-    expect(barrelLoot(s, 0)).toBe("ammo");
-    expect(barrelLoot(s, 1)).toBe("gun");
-    expect(s.props.filter(p => p.id.startsWith("drop-")).every(p => p.kind === "gun" || p.kind === "ammo")).toBe(true);
-    expect(s.inv.gun).toBe(false);
-    for (const i of [2, 0, 1]) {
-      const barrel = s.barrels[i]; s.body.x = barrel.x; s.body.z = barrel.z;
-      interact(s);
-      expect(s.opened).toContain(`barrel-${i}`);
-      expect(s.collected).not.toContain(`drop-${i}`);
-      const p = s.props.find(p => p.id === `drop-${i}`);
-      if (!p) throw new Error("Missing drop");
-      s.body.x = p.x; s.body.z = p.z; interact(s);
-      expect(s.collected).toContain(p.id);
-    }
-    expect(s.inv).toEqual({ gun: true, ammo: 30, loaded: 0, reloadLeft: 0, blocks: START_BLOCKS });
+  it("puts only pistols or reserve rounds on desks, never flash grenades", () => {
+    const s = createSession();
+    expect(deskLoot(s, 0)).toBe("ammo"); expect(deskLoot(s, 1)).toBe("gun");
+    const loot = s.props.filter(p => p.id.startsWith("loot-"));
+    expect(loot.length).toBeGreaterThan(0);
+    expect(loot.every(p => p.kind === "gun" || p.kind === "ammo")).toBe(true);
+    expect(s.inv).not.toHaveProperty("blocks");
+    expect(s).not.toHaveProperty("barrels");
+    expect(s).not.toHaveProperty("parkour");
   });
 
   it("the pistol does not kill and cannot fire while hidden", () => {
@@ -141,30 +132,6 @@ describe("Backrooms hiding, loot and hunt rules", () => {
     expect(s.kills).toEqual([]);
     s.hide = "locker:0";
     expect(shoot(s, -Math.PI / 2, 0)).toEqual({ fired: false, hit: false });
-  });
-
-  it("only accepts whole blocks in the lower rows, on empty cells, once", () => {
-    const s = createSession(1);
-    addBlock(s, "5,0,5");
-    expect(s.vox.get(5, 0, 5)).toBe(2);
-    expect(s.blocks).toEqual(["5,0,5"]);
-    addBlock(s, "5,3,5");
-    addBlock(s, "0,0,0");
-    addBlock(s, "5,0,5");
-    addBlock(s, "x,0,5");
-    expect(s.blocks).toEqual(["5,0,5"]);
-  });
-
-  it("makes the character tear down a block that seals the only gap", () => {
-    const s = createSession(1);
-    for (let x = 5; x <= 11; x++) addBlock(s, `${x},0,10`);
-    const me = player("me", 4, 8, { hide: "locker:0" });
-    s.monster.active = true; s.monster.state = "hunt"; s.monster.memory = 400;
-    s.monster.x = 5.5; s.monster.z = 9.5; s.monster.tx = 5; s.monster.tz = 11;
-    for (let i = 0; i < 60; i++) stepWorld(s, [me], 0.05);
-    expect(has(s, "break")).toBe(true);
-    expect(s.blocks).not.toContain("5,0,10");
-    expect(s.vox.get(5, 0, 10)).toBe(0);
   });
 
   it("lets the last level be a pure run with the character already hunting", () => {

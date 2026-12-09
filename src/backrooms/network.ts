@@ -33,16 +33,16 @@ const monsterSchema = z.object({
   active: z.boolean(), state: z.enum(["wander", "hunt", "peek", "stun"]), timer: z.number().min(-100).max(1000),
   tx: worldCoordinate, tz: worldCoordinate, memory: z.number().min(-100).max(1000),
   victim: z.string().max(24).nullable(), disguise: z.string().max(14).nullable(), passed: z.array(z.string().max(24)).max(16),
-  breaking: z.number().min(0).max(10), chatAt: z.number().min(0).max(100000), cycle: z.number().min(-1).max(100000),
+  chatAt: z.number().min(0).max(100000), cycle: z.number().min(-1).max(100000),
 });
 export const snapshotSchema = z.object({
   i: z.number().int().min(0).max(7), sd: z.number().int().nonnegative(), e: z.number().min(0).max(100000), m: monsterSchema,
-  c: z.array(z.string().max(40)).max(40), o: z.array(z.string().max(40)).max(40), r: z.boolean(), pk: z.boolean(),
-  b: z.array(z.string().max(30)).max(100), k: z.array(z.string().max(24)).max(16), done: z.boolean(), failed: z.boolean(),
+  c: z.array(z.string().max(40)).max(40), o: z.array(z.string().max(40)).max(40), r: z.boolean(),
+  k: z.array(z.string().max(24)).max(16), done: z.boolean(), failed: z.boolean(),
 });
 const claimSchema = z.object({
   c: z.array(z.string().max(40)).max(40), o: z.array(z.string().max(40)).max(40),
-  r: z.boolean(), pk: z.boolean(), done: z.boolean(),
+  r: z.boolean(), done: z.boolean(),
 });
 const chatSchema = z.object({
   id: z.string().min(1).max(40), playerId: z.string().max(24), name: z.string().min(1).max(14),
@@ -51,11 +51,10 @@ const chatSchema = z.object({
 const levelSchema = z.object({ index: z.number().int().min(0).max(7), seed: z.number().int().nonnegative() });
 export const actionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stun"), seconds: z.number().min(0).max(10) }),
-  z.object({ kind: z.literal("block"), key: z.string().regex(/^-?\d+,-?\d+,-?\d+$/).max(30) }),
 ]);
 const effectSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("spawn") }), z.object({ type: z.literal("scare") }), z.object({ type: z.literal("noise") }),
-  z.object({ type: z.literal("break") }), z.object({ type: z.literal("kill"), id: z.string().max(24) }),
+ z.object({ type: z.literal("kill"), id: z.string().max(24) }),
   z.object({ type: z.literal("found"), id: z.string().max(24) }), z.object({ type: z.literal("missed"), id: z.string().max(24) }),
 ]);
 const presenceSchema = z.object({
