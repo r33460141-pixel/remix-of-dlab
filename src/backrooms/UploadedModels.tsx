@@ -3,8 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { SkeletonUtils } from "three-stdlib";
-import mapAsset from "@/assets/models/backrooms-map.glb.asset.json";
-import hazmatAsset from "@/assets/models/hazmat.glb.asset.json";
+import mapAsset from "@/assets/models/lobby-restored.glb.asset.json";
+import { AnimatedCharacter } from "./AnimatedCharacter";
 import { MAP_TRANSFORM } from "./map-data";
 import { lightState, type Player, type Session } from "./rules";
 import { MAP_LADDER, MAP_EXIT, VENT_FLOOR } from "./uploaded-map";
@@ -43,38 +43,5 @@ export function ImportedMap({ session }: { session: Session }) {
 }
 
 export function HazmatAvatar({ player }: { player: Player }) {
-  const { scene } = useGLTF(hazmatAsset.url);
-  const model = useMemo(() => {
-    const clone = SkeletonUtils.clone(scene);
-    clone.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(clone), height = bounds.max.y - bounds.min.y;
-    const wrapper = new THREE.Group(); wrapper.add(clone);
-    wrapper.scale.setScalar(1.95 / height);
-    const center = bounds.getCenter(new THREE.Vector3());
-    clone.position.sub(new THREE.Vector3(center.x, bounds.min.y, center.z));
-    wrapper.updateMatrixWorld(true);
-    const joints: { bone: THREE.Bone; base: THREE.Quaternion; axis: THREE.Vector3; side: number; arm: boolean }[] = [];
-    clone.traverse((o) => {
-      if (o instanceof THREE.Mesh) { o.castShadow = true; o.frustumCulled = false; }
-      if (!(o instanceof THREE.Bone) || !/^(Left|Right)(Arm|UpLeg)_/.test(o.name)) return;
-      const arm = o.name.includes("Arm"), side = o.name.startsWith("Left") ? 1 : -1;
-      const parentQ = o.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion();
-      if (arm) {
-        const child = o.children.find((c) => c instanceof THREE.Bone);
-        if (child) {
-          const direction = child.getWorldPosition(new THREE.Vector3()).sub(o.getWorldPosition(new THREE.Vector3())).normalize();
-          const turn = new THREE.Quaternion().setFromUnitVectors(direction, new THREE.Vector3(side * .12, -1, 0).normalize());
-          o.quaternion.premultiply(parentQ.clone().invert().multiply(turn).multiply(parentQ));
-        }
-      }
-      joints.push({ bone: o, base: o.quaternion.clone(), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(parentQ.clone().invert()), side, arm });
-    });
-    return { wrapper, joints };
-  }, [scene]);
-  useFrame(({ clock, gl }) => {
-    gl.domElement.parentElement?.setAttribute("data-hazmat-ready", "1");
-    const swing = player.moving ? Math.sin(clock.elapsedTime * (player.sprint ? 14 : 9)) * (player.sprint ? .65 : .4) : 0;
-    for (const j of model.joints) j.bone.quaternion.copy(j.base).premultiply(new THREE.Quaternion().setFromAxisAngle(j.axis, swing * j.side * (j.arm ? -.7 : 1)));
-  });
-  return <group name="uploaded-hazmat-player" scale={player.crouch ? [1, .72, 1] : [1, 1, 1]}><primitive object={model.wrapper} /></group>;
+  return <AnimatedCharacter player={player} />;
 }

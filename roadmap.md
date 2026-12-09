@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Restore uploaded Backrooms models, animate players, correct gun grip and shorten fist framing
 - [x] Add a separate Backrooms mode and eight-level campaign without changing Classic
 - [x] Implement Level 0 parkour, keys, ladder repair/climb and wall no-clip into Level 1
 - [x] Add distinct level environments, objectives and animated reference-inspired threats

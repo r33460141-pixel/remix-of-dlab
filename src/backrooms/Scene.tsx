@@ -7,7 +7,7 @@ import { SIZE, WALL_H } from "@/game/maze";
 import { LEVELS, lightState, phaseAt, stepSession, nearby, nearThing, visibleProp, dropPose, DESK_TOP, type Prop, type Session, type Controls, type Player } from "./rules";
 import { colorToken, makeMaterials, type Materials } from "./materials";
 import entityModel from "@/assets/models/entity-3.glb.asset.json";
-import clarkModel from "@/assets/models/captain-clark.glb.asset.json";
+import { AnimatedCharacter } from "./AnimatedCharacter";
 import { HazmatAvatar, ImportedMap } from "./UploadedModels";
 import { Viewmodel, DroppedPistol } from "./Viewmodel";
 import { MAP_LADDER, MAP_EXIT, VENT_FLOOR, PARKOUR_BLOCKS } from "./uploaded-map";
@@ -207,7 +207,7 @@ function Scene({ live, revision, onInteraction, onEnd }: { live: Live; revision:
       </group>))}
     </group>
     <group ref={entity} visible={false}>
-      {disguised ? <Suspense fallback={null}><HazmatAvatar player={mimicPlayer} /></Suspense> : <ModelBoundary key={clark ? "clark" : "entity-3"} fallback={null}><Suspense fallback={null}><MonsterModel url={clark ? clarkModel.url : entityModel.url} /></Suspense></ModelBoundary>}
+      {disguised ? <Suspense fallback={null}><HazmatAvatar player={mimicPlayer} /></Suspense> : clark ? <Suspense fallback={null}><AnimatedCharacter /></Suspense> : <ModelBoundary key="entity-3" fallback={<Suspense fallback={null}><AnimatedCharacter /></Suspense>}><Suspense fallback={null}><MonsterModel url={entityModel.url} /></Suspense></ModelBoundary>}
     </group>
     <group ref={hand}>
       <Suspense fallback={null}><Viewmodel live={live} /></Suspense>

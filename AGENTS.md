@@ -32,7 +32,7 @@ use the editor.
 ## Project rules
 - Backrooms lives on its own `/backrooms` route; pure campaign rules and AI are separate from Classic's simulation, so Classic remains unchanged.
 - Backrooms uses shared voxel movement; the supplied lobby GLB and extracted collision data share one transform, with an optional collision callback leaving Classic unchanged. Other levels retain batched voxel architecture and semantic materials.
-- Uploaded Backrooms player skins are skeleton-cloned per player and normalized once; rig poses provide movement when the source has no animation clips.
+- Uploaded Backrooms characters use USDLoader for USDZ rigs, retain only one gallery skin, and clone their skeleton and animation mixer per player; this preserves supplied motion without duplicate characters.
 - Backrooms network coordinate validation derives its upper bound from the supplied map extent so player, monster and thrown-item packets cover the entire playable map.
 - Dev-only `window.__backrooms` exposes `session`, `interact()`, `goToLevel(index)`, and `sim(seconds)`, a clamped `pitch` setter and `audio()` meter; `?level=37` deep-links in development and `[data-scene-ready]` marks the rendered canvas for repeatable checks.
 - Game rules, maze generation and voxel physics live in plain TS (`src/game/maze.ts`, `rules.ts`, `sim.ts`) with no React/three imports, so they stay unit-testable; the R3F scene in `World.tsx` only draws and steps them.
@@ -47,7 +47,7 @@ use the editor.
 - Scene resources are shared and retained across room unmounts; per-room voxel revisions update only changed instanced meshes, recomputing bounds for safe frustum culling.
 - The game container is viewport-fixed and all overlay panels scroll within viewport bounds so windowed/fullscreen views retain the complete HUD.
 - Movement integrates the ordinary-block 20 Hz Minecraft-style velocity recurrence fractionally in sim.ts, preserving smooth rendering and testable drag, acceleration, jump impulse and collision; marker speed boosts and no auto-step remain intentional game differences.
-- Backrooms viewmodels clone the supplied animation rig and filter arm triangles by skin weights; yellow sleeves use the suit token and the supplied fists rig drives unarmed clips, keeping source models immutable.
+- Backrooms viewmodels clone supplied rigs and render in a depth-cleared layer pass; native animation bindings and local geometry repairs preserve hand/weapon occlusion without mutating cached assets.
 - Backrooms typing targets suppress all game shortcuts; pointer-lock recovery and fullscreen transitions are coordinated in the game controller to preserve input after screen changes.
 - Campaign escapes advance automatically through the host's level broadcast; the raised vent floor and parkour meshes share exported collision constants so visible paths remain playable.
 - Backrooms SFX use one gesture-unlocked Web Audio bus with a limiter; simulation signals are rendered as effects without music.
