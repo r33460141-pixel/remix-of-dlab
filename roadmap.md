@@ -48,3 +48,6 @@
 
 - [x] Backrooms: opposite-side spawn and remove invisible collision traps
 - [x] Backrooms: Minecraft-style hotbar/inventory, E inventory and Q interact, no flash grenades
+
+- [ ] Backrooms: compact grey/black inventory, yellow shorter thicker arms, clean T chat
+- [ ] Backrooms: remove blocks/barrels/parkour, desk/drawer loot and solid furniture
