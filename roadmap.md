@@ -46,5 +46,5 @@
 - [x] Backrooms: inventory, reload and 10-round ammo packs
 - [x] Backrooms: death jumpscare and gameplay/browser checks
 
-- [ ] Backrooms: opposite-side spawn and remove invisible collision traps
-- [ ] Backrooms: Minecraft-style hotbar/inventory, E inventory and Q interact, no flash grenades
+- [x] Backrooms: opposite-side spawn and remove invisible collision traps
+- [x] Backrooms: Minecraft-style hotbar/inventory, E inventory and Q interact, no flash grenades
