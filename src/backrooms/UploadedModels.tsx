@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { SkeletonUtils } from "three-stdlib";
 import mapAsset from "@/assets/models/lobby-restored.glb.asset.json";
 import { AnimatedCharacter } from "./AnimatedCharacter";
 import { MAP_TRANSFORM } from "./map-data";

@@ -7,6 +7,7 @@ import { SIZE, WALL_H } from "@/game/maze";
 import { LEVELS, lightState, phaseAt, stepSession, nearby, nearThing, visibleProp, dropPose, DESK_TOP, type Prop, type Session, type Controls, type Player } from "./rules";
 import { colorToken, makeMaterials, type Materials } from "./materials";
 import entityModel from "@/assets/models/entity-3.glb.asset.json";
+import restoredCharacter from "@/assets/models/clark-restored.usdz.asset.json";
 import { AnimatedCharacter } from "./AnimatedCharacter";
 import { HazmatAvatar, ImportedMap } from "./UploadedModels";
 import { Viewmodel, DroppedPistol } from "./Viewmodel";
@@ -207,7 +208,7 @@ function Scene({ live, revision, onInteraction, onEnd }: { live: Live; revision:
       </group>))}
     </group>
     <group ref={entity} visible={false}>
-      {disguised ? <Suspense fallback={null}><HazmatAvatar player={mimicPlayer} /></Suspense> : clark ? <Suspense fallback={null}><AnimatedCharacter /></Suspense> : <ModelBoundary key="entity-3" fallback={<Suspense fallback={null}><AnimatedCharacter /></Suspense>}><Suspense fallback={null}><MonsterModel url={entityModel.url} /></Suspense></ModelBoundary>}
+      {disguised ? <Suspense fallback={null}><HazmatAvatar player={mimicPlayer} /></Suspense> : clark || entityModel.project_id !== restoredCharacter.project_id ? <Suspense fallback={null}><AnimatedCharacter /></Suspense> : <ModelBoundary key="entity-3" fallback={<Suspense fallback={null}><AnimatedCharacter /></Suspense>}><Suspense fallback={null}><MonsterModel url={entityModel.url} /></Suspense></ModelBoundary>}
     </group>
     <group ref={hand}>
       <Suspense fallback={null}><Viewmodel live={live} /></Suspense>

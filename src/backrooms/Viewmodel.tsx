@@ -7,7 +7,7 @@ import pistolAsset from "@/assets/models/xiri-animated.glb.asset.json";
 import fistsAsset from "@/assets/models/fists-restored.glb.asset.json";
 import { colorToken } from "./materials";
 import { FIST_WIDTH, GUN_CLIPS, locomotionClip } from "./animation";
-import { repairGunArms, visibleBounds } from "./viewmodel-rig";
+import { addGunHands, isMesh, visibleBounds } from "./viewmodel-rig";
 import type { Live } from "./Scene";
 import { RELOAD_SECONDS } from "./rules";
 
@@ -15,9 +15,10 @@ function prepareMesh(o: THREE.Mesh, sleeves: boolean) {
   o.layers.set(1); o.frustumCulled = false;
   const copy = (original: THREE.Material) => {
     const material = original.clone(); material.depthTest = true; material.depthWrite = true;
-    if (sleeves && material instanceof THREE.MeshStandardMaterial) {
-      material.map = null; material.emissiveMap = null;
-      material.color.set(colorToken("suit")); material.metalness = 0; material.roughness = .85;
+    if (sleeves && (material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+      const surface = material as THREE.MeshStandardMaterial;
+      surface.map = null; surface.emissiveMap = null;
+      surface.color.copy(colorToken("suit")); surface.metalness = 0; surface.roughness = .85;
     }
     return material;
   };
@@ -40,16 +41,17 @@ function Pistol({ live }: { live: Live }) {
     clone.updateMatrixWorld(true);
     let gun: THREE.Mesh | undefined;
     clone.traverse(o => {
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!isMesh(o)) return;
       const originals = Array.isArray(o.material) ? o.material : [o.material];
       const weapon = originals.some(m => m.name === "Level_1.004");
       if (weapon) gun = o;
-      else if (o instanceof THREE.SkinnedMesh) repairGunArms(o);
-      prepareMesh(o, originals.some(m => m.name === "MI_Manny_02.001"));
+      else o.visible = false;
+      prepareMesh(o, false);
     });
     const mixer = new THREE.AnimationMixer(clone);
     const actions = new Map(gltf.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
     actions.get(GUN_CLIPS.idle)?.play(); mixer.update(.01); clone.updateMatrixWorld(true);
+    addGunHands(clone, new THREE.MeshStandardMaterial({ color: colorToken("suit"), roughness: .85 }), new THREE.MeshStandardMaterial({ color: colorToken("metal"), roughness: .72 }));
     const bounds = new THREE.Box3().setFromObject(gun ?? clone);
     const size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
     const wrapper = new THREE.Group(), offset = new THREE.Group(); wrapper.add(offset); offset.add(clone);
@@ -60,7 +62,7 @@ function Pistol({ live }: { live: Live }) {
     return { wrapper, mixer, actions };
   }, [gltf]);
   const state = useRef({ clip: String(GUN_CLIPS.idle), shot: live.shot ?? 0, inspect: live.inspect ?? 0, once: "", left: 0 });
-  useFrame(({ gl }, delta) => {
+  useFrame(({ gl, camera }, delta) => {
     gl.domElement.parentElement?.setAttribute("data-pistol-ready", "1");
     if (live.paused) return;
     const dt = Math.min(delta, .05), nextShot = live.shot ?? 0, nextInspect = live.inspect ?? 0;
@@ -83,7 +85,8 @@ function Pistol({ live }: { live: Live }) {
     state.current.clip = clip;
     gl.domElement.parentElement?.setAttribute("data-viewmodel-animation", clip);
     const blend = 1 - Math.exp(-dt * 16);
-    model.wrapper.position.lerp(new THREE.Vector3(live.aiming ? .035 : .14, live.aiming ? -.1 : -.19, live.aiming ? -.4 : -.48), blend);
+    const narrow = (camera as THREE.PerspectiveCamera).aspect < .8;
+    model.wrapper.position.lerp(new THREE.Vector3(live.aiming ? .025 : narrow ? .055 : .14, live.aiming ? -.1 : -.19, live.aiming ? narrow ? -.5 : -.4 : narrow ? -.64 : -.48), blend);
     model.mixer.update(dt);
   });
   useEffect(() => () => { model.mixer.stopAllAction(); }, [model]);
@@ -96,7 +99,7 @@ function Fists({ live }: { live: Live }) {
     const clone = SkeletonUtils.clone(gltf.scene), mixer = new THREE.AnimationMixer(clone);
     const actions = new Map(gltf.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
     clone.traverse(o => {
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!isMesh(o)) return;
       const originals = Array.isArray(o.material) ? o.material : [o.material];
       if (originals.some(m => m.name === "Skybox" || m.name === "Baked_Skybox")) { o.visible = false; return; }
       prepareMesh(o, originals.some(m => m.name === "Uniform"));
@@ -110,8 +113,9 @@ function Fists({ live }: { live: Live }) {
     return { wrapper, mixer, actions };
   }, [gltf]);
   const state = useRef({ clip: "rig|Idle", punch: live.punch ?? 0, inspect: live.inspect ?? 0, once: "", left: 0 });
-  useFrame(({ gl }, delta) => {
+  useFrame(({ gl, camera }, delta) => {
     gl.domElement.parentElement?.setAttribute("data-hand-ready", "1");
+    model.wrapper.position.z = (camera as THREE.PerspectiveCamera).aspect < .8 ? -.7 : -.52;
     if (live.paused) return;
     const dt = Math.min(delta, .05), nextPunch = live.punch ?? 0, nextInspect = live.inspect ?? 0;
     let restart = false;
@@ -138,7 +142,7 @@ function Fists({ live }: { live: Live }) {
 function ViewmodelPass() {
   useFrame(({ gl, scene, camera }) => {
     const mask = camera.layers.mask, background = scene.background, fog = scene.fog, autoClear = gl.autoClear;
-    scene.traverse(o => { if (o instanceof THREE.AmbientLight || o instanceof THREE.HemisphereLight || o instanceof THREE.DirectionalLight) o.layers.enable(1); });
+    scene.traverse(o => { const light = o as THREE.Light & { isAmbientLight?: boolean; isHemisphereLight?: boolean; isDirectionalLight?: boolean }; if (light.isAmbientLight || light.isHemisphereLight || light.isDirectionalLight) o.layers.enable(1); });
     camera.layers.set(0); gl.autoClear = true; gl.render(scene, camera);
     gl.autoClear = false; gl.clearDepth(); scene.background = null; scene.fog = null;
     camera.layers.set(1); gl.render(scene, camera);
@@ -158,7 +162,7 @@ export function DroppedPistol() {
     mixer.update(.01);
     let gun: THREE.Mesh | undefined;
     clone.traverse(o => {
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!isMesh(o)) return;
       const materials = Array.isArray(o.material) ? o.material : [o.material];
       o.visible = materials.some(m => m.name === "Level_1.004");
       if (o.visible) gun = o;
